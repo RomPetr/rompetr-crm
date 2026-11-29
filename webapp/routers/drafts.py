@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -13,7 +14,7 @@ from webapp.deps import csrf_protect, require_user
 from webapp.models.content import Asset, Post, Publication
 from webapp.models.system import Job
 from webapp.models.user import User
-from webapp.services import audit, jobs, media, pool_radar, posts
+from webapp.services import audit, jobs, media, pool_radar, posts, telegram
 from webapp.services import publish as publish_service
 from webapp.services import usage as usage_service
 from webapp.templating import render
@@ -24,6 +25,7 @@ router = APIRouter(
 
 
 LIQUIDITY_PAIRS_LIMIT = 4096
+NEWS_PUBLISHED_STATUSES = ("published", "all_published")
 
 
 def _get_post(db: Session, post_id: int, user: User) -> Post:
@@ -149,7 +151,7 @@ def edit_draft(post_id: int, request: Request, db: Session = Depends(get_db)):
     asset = media.primary_asset(db, post)
     moderator = db.get(User, post.approved_by) if post.approved_by is not None else None
     check_ok = False
-    if user.role == "admin" and post.status != "published":
+    if user.role == "admin" and post.status not in NEWS_PUBLISHED_STATUSES:
         check_ok = not posts.validate_post(post)
     latest_ai = db.execute(
         select(Job)
@@ -278,6 +280,54 @@ async def save_liquidity_pairs(post_id: int, request: Request, db: Session = Dep
     return _redirect_draft(post_id, ok="liquidity_pairs_saved")
 
 
+@router.post("/drafts/{post_id}/liquidity-pairs/publish")
+def publish_liquidity_pairs(post_id: int, request: Request, db: Session = Depends(get_db)):
+    user: User = request.state.user
+    post = _get_post(db, post_id, user)
+    if user.role != "admin":
+        raise HTTPException(status_code=403, detail="Публикация пар доступна только администратору")
+    text = (post.liquidity_pairs or "").strip()
+    if not text:
+        return _redirect_draft(
+            post_id, error="Сначала сгенерируйте или сохраните текст пар ликвидности"
+        )
+    if post.liquidity_pairs_published_at is not None:
+        return _redirect_draft(
+            post_id, error="Пары ликвидности уже опубликованы из этого черновика"
+        )
+
+    result = telegram.publish(text, None)
+    if not result.ok:
+        audit.log_action(
+            db,
+            "post.liquidity_pairs_publish_failed",
+            actor_id=user.id,
+            entity_type="post",
+            entity_id=str(post.id),
+            meta={"error": (result.error or "")[:500], "unknown": result.unknown},
+        )
+        db.commit()
+        return _redirect_draft(
+            post_id,
+            error=f"Telegram не опубликовал пары: {result.error or 'неизвестная ошибка'}",
+        )
+
+    post.liquidity_pairs_published_at = datetime.now(timezone.utc)
+    post.status = (
+        "all_published" if post.status in NEWS_PUBLISHED_STATUSES else "pairs_published"
+    )
+    audit.log_action(
+        db,
+        "post.liquidity_pairs_published",
+        actor_id=user.id,
+        entity_type="post",
+        entity_id=str(post.id),
+        meta={"external_id": result.external_id, "url": result.url},
+    )
+    db.commit()
+    return _redirect_draft(post_id, ok="liquidity_pairs_published")
+
+
 @router.post("/drafts/{post_id}/check")
 @router.post("/drafts/{post_id}/check")
 async def check_draft(post_id: int, request: Request, db: Session = Depends(get_db)):
@@ -388,7 +438,7 @@ def approve_draft(post_id: int, request: Request, db: Session = Depends(get_db))
     if user.role != "admin":
         raise HTTPException(status_code=403, detail="Модерация доступна только администратору")
     post = _get_post(db, post_id, user)
-    if post.status == "published":
+    if post.status in NEWS_PUBLISHED_STATUSES:
         raise HTTPException(status_code=400, detail="Опубликованный пост нельзя модерировать")
     posts.approve(db, post, user)
     audit.log_action(
@@ -409,7 +459,7 @@ def reject_draft(
     if user.role != "admin":
         raise HTTPException(status_code=403, detail="Модерация доступна только администратору")
     post = _get_post(db, post_id, user)
-    if post.status == "published":
+    if post.status in NEWS_PUBLISHED_STATUSES:
         raise HTTPException(status_code=400, detail="Опубликованный пост нельзя модерировать")
     if not reason.strip():
         return RedirectResponse(
@@ -474,7 +524,7 @@ def delete_asset(post_id: int, asset_id: int, request: Request, db: Session = De
 def publish_now(post_id: int, request: Request, db: Session = Depends(get_db)):
     user: User = request.state.user
     post = _get_post(db, post_id, user)
-    if post.status == "published":
+    if post.status in NEWS_PUBLISHED_STATUSES:
         raise HTTPException(status_code=400, detail="Пост уже опубликован")
     if user.role == "guest":
         if post.status != "approved":

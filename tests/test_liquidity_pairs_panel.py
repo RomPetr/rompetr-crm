@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -7,7 +8,7 @@ from webapp.config import get_settings
 from webapp.db import SessionLocal
 from webapp.models.content import Post
 from webapp.models.user import User
-from webapp.services import pool_radar, posts
+from webapp.services import pool_radar, posts, publish, telegram
 from webapp.services.security import hash_password
 
 PAIR_TEXT = """🟢 Низкий риск: SOL/USDC; TVL $20.00M; APR 5.00%; https://www.geckoterminal.com/solana/pools/low-1
@@ -195,6 +196,178 @@ def test_liquidity_pairs_text_can_be_saved_and_limited(client):
         db.close()
 
 
+def test_publish_pairs_from_draft_sets_pairs_published(client, monkeypatch):
+    login(client, "admin", "test-admin-password-12345")
+    token = csrf(client)
+    post_id = create_draft(client, token, "Публикация пар из черновика")
+
+    saved = client.post(
+        f"/drafts/{post_id}/liquidity-pairs",
+        data={"csrf_token": token, "liquidity_pairs": PAIR_TEXT},
+        follow_redirects=False,
+    )
+    assert saved.status_code == 303
+
+    calls: list[tuple[str, object]] = []
+
+    def fake_publish(text: str, image_path):
+        calls.append((text, image_path))
+        return SimpleNamespace(
+            ok=True,
+            external_id="42",
+            url="https://t.me/defidexmind/42",
+            error=None,
+            unknown=False,
+        )
+
+    monkeypatch.setattr(telegram, "publish", fake_publish)
+
+    response = client.post(
+        f"/drafts/{post_id}/liquidity-pairs/publish",
+        data={"csrf_token": token},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert response.headers["location"].endswith("?ok=liquidity_pairs_published")
+    assert calls == [(PAIR_TEXT, None)]
+
+    db = SessionLocal()
+    try:
+        post = db.get(Post, post_id)
+        assert post.status == "pairs_published"
+        assert post.liquidity_pairs_published_at is not None
+    finally:
+        db.close()
+
+    page = client.get(response.headers["location"])
+    assert "Пары ликвидности опубликованы в Telegram" in page.text
+    assert "Pairs Published" in page.text
+
+    repeated = client.post(
+        f"/drafts/{post_id}/liquidity-pairs/publish",
+        data={"csrf_token": token},
+        follow_redirects=False,
+    )
+    assert repeated.status_code == 303
+    assert "error=" in repeated.headers["location"]
+    assert len(calls) == 1
+
+
+def test_publish_pairs_after_news_sets_all_published(client, monkeypatch):
+    login(client, "admin", "test-admin-password-12345")
+    token = csrf(client)
+    post_id = create_draft(client, token, "Пары после новости")
+
+    client.post(
+        f"/drafts/{post_id}/liquidity-pairs",
+        data={"csrf_token": token, "liquidity_pairs": PAIR_TEXT},
+        follow_redirects=False,
+    )
+    db = SessionLocal()
+    try:
+        db.get(Post, post_id).status = "published"
+        db.commit()
+    finally:
+        db.close()
+
+    monkeypatch.setattr(
+        telegram,
+        "publish",
+        lambda text, image_path: SimpleNamespace(
+            ok=True, external_id="43", url=None, error=None, unknown=False
+        ),
+    )
+
+    response = client.post(
+        f"/drafts/{post_id}/liquidity-pairs/publish",
+        data={"csrf_token": token},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+
+    db = SessionLocal()
+    try:
+        assert db.get(Post, post_id).status == "all_published"
+    finally:
+        db.close()
+
+
+def test_news_after_pairs_sets_all_published(monkeypatch):
+    db = SessionLocal()
+    try:
+        admin = db.get(User, 0)
+        post = posts.create_draft(db, admin, "Новость после пар")
+        post.status = "pairs_published"
+        post.liquidity_pairs_published_at = datetime.now(timezone.utc)
+        db.commit()
+
+        def fake_vk(text, image_path):
+            return SimpleNamespace(
+                ok=True, external_id="1", url=None, error=None, unknown=False
+            )
+
+        def fake_tg(text, image_path):
+            return SimpleNamespace(
+                ok=True, external_id="2", url=None, error=None, unknown=False
+            )
+
+        monkeypatch.setattr("webapp.services.vk.publish", fake_vk)
+        monkeypatch.setattr(telegram, "publish", fake_tg)
+
+        publish.publish_post(db, post, admin)
+        db.commit()
+        assert post.status == "all_published"
+    finally:
+        db.close()
+
+
+def test_publish_pairs_rejects_empty_text_and_telegram_error(client, monkeypatch):
+    login(client, "admin", "test-admin-password-12345")
+    token = csrf(client)
+    post_id = create_draft(client, token, "Пары без текста")
+
+    calls = {"count": 0}
+
+    def fake_publish(text: str, image_path):
+        calls["count"] += 1
+        return SimpleNamespace(
+            ok=False, external_id=None, url=None, error="boom", unknown=False
+        )
+
+    monkeypatch.setattr(telegram, "publish", fake_publish)
+
+    empty = client.post(
+        f"/drafts/{post_id}/liquidity-pairs/publish",
+        data={"csrf_token": token},
+        follow_redirects=False,
+    )
+    assert empty.status_code == 303
+    assert "error=" in empty.headers["location"]
+    assert calls["count"] == 0
+
+    client.post(
+        f"/drafts/{post_id}/liquidity-pairs",
+        data={"csrf_token": token, "liquidity_pairs": PAIR_TEXT},
+        follow_redirects=False,
+    )
+    failed = client.post(
+        f"/drafts/{post_id}/liquidity-pairs/publish",
+        data={"csrf_token": token},
+        follow_redirects=False,
+    )
+    assert failed.status_code == 303
+    assert "error=" in failed.headers["location"]
+    assert calls["count"] == 1
+
+    db = SessionLocal()
+    try:
+        post = db.get(Post, post_id)
+        assert post.status == "draft"
+        assert post.liquidity_pairs_published_at is None
+    finally:
+        db.close()
+
+
 def test_liquidity_pairs_panel_is_admin_only(client):
     ensure_guest("pairs_guest", "pairs-guest-password-123")
     login(client, "pairs_guest", "pairs-guest-password-123")
@@ -219,3 +392,10 @@ def test_liquidity_pairs_panel_is_admin_only(client):
         follow_redirects=False,
     )
     assert save.status_code == 403
+
+    publish_pairs = client.post(
+        f"/drafts/{post_id}/liquidity-pairs/publish",
+        data={"csrf_token": token},
+        follow_redirects=False,
+    )
+    assert publish_pairs.status_code == 403

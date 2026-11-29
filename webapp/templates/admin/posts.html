@@ -11,7 +11,7 @@
       <td>{{ post.id }}</td>
       <td>{{ author.id }} · {{ author.login }}</td>
       <td><a href="/drafts/{{ post.id }}">{{ post.title or "Без названия" }}</a></td>
-      <td>{{ post.status }}</td>
+      <td>{{ post.status|status_label }}</td>
       <td>{{ post.updated_at.strftime("%Y-%m-%d %H:%M") }}</td>
       <td class="actions-cell">
         {% if post.status == "pending_review" %}

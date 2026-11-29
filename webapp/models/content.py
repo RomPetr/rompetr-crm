@@ -26,6 +26,8 @@ POST_STATUSES = (
     "rejected",
     "publishing",
     "published",
+    "pairs_published",
+    "all_published",
     "failed",
     "archived",
 )
@@ -36,7 +38,7 @@ class Post(Base):
     __table_args__ = (
         CheckConstraint(
             "status IN ('draft','pending_review','approved','rejected',"
-            "'publishing','published','failed','archived')",
+            "'publishing','published','pairs_published','all_published','failed','archived')",
             name="ck_posts_status",
         ),
         Index("ix_posts_author_status", "author_id", "status"),
@@ -58,6 +60,9 @@ class Post(Base):
     image_prompt: Mapped[str] = mapped_column(Text, nullable=False, default="")
     liquidity_pairs: Mapped[str] = mapped_column(Text, nullable=False, default="")
     liquidity_pairs_meta: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    liquidity_pairs_published_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
     platforms: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     platforms_enabled: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     image_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)

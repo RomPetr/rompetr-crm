@@ -14,18 +14,33 @@ if (pairForm && pairBanner) {
 
   pairForm.addEventListener("submit", (event) => {
     const submitter = event.submitter;
-    // «Сохранить текст» отправляет форму на другой адрес — баннер поиска не нужен.
-    if (
-      submitter &&
-      submitter.formAction &&
-      !submitter.formAction.includes("/liquidity-pairs/generate")
-    ) {
+    const action = submitter && submitter.formAction ? submitter.formAction : "";
+    const isPublish = action.includes("/liquidity-pairs/publish");
+    const isGenerate =
+      action.includes("/liquidity-pairs/generate") || action === "";
+    // «Сохранить текст» отправляет форму на другой адрес — баннер не нужен.
+    if (!isGenerate && !isPublish) {
       return;
+    }
+    const title = document.getElementById("pair-search-title");
+    const note = document.getElementById("pair-search-note");
+    if (isPublish) {
+      if (title) title.textContent = "Отправляю пары в Telegram…";
+      if (note) {
+        note.textContent =
+          "Публикация в группу занимает несколько секунд. Не закрывайте страницу.";
+      }
+    } else {
+      if (title) title.textContent = "Идёт поиск пар ликвидности…";
+      if (note) {
+        note.textContent =
+          "Запрашиваю Raydium API и подбираю пары без повторов. Обычно занимает 10–30 секунд, не закрывайте страницу.";
+      }
     }
     startedAt = Date.now();
     pairBanner.hidden = false;
     window.scrollTo({ top: 0, behavior: "smooth" });
-    if (submitter) submitter.textContent = "Ищу пары…";
+    if (submitter) submitter.textContent = isPublish ? "Публикую…" : "Ищу пары…";
     tick();
     window.setInterval(tick, 1000);
     // Отключаем кнопки после того, как браузер начал отправку формы,

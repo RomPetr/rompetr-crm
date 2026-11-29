@@ -53,7 +53,7 @@ def user_publication_count(db: Session, user_id: int) -> int:
     value = db.scalar(
         select(func.count(Post.id)).where(
             Post.author_id == user_id,
-            Post.status == "published",
+            Post.status.in_(("published", "all_published")),
         )
     )
     return int(value or 0)

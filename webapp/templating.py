@@ -24,6 +24,20 @@ def _ru_plural(count: int | str, one: str, few: str, many: str) -> str:
 
 templates.env.filters["ru_plural"] = _ru_plural
 
+STATUS_LABELS = {
+    "published": "News Published",
+    "news_published": "News Published",
+    "pairs_published": "Pairs Published",
+    "all_published": "All Published",
+}
+
+
+def _status_label(value: str) -> str:
+    return STATUS_LABELS.get(value, value)
+
+
+templates.env.filters["status_label"] = _status_label
+
 
 def render(request: Request, name: str, *, status_code: int = 200, **context):  # type: ignore[no-untyped-def]
     context.setdefault("user", getattr(request.state, "user", None))

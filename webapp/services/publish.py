@@ -41,7 +41,7 @@ def _get_publication(db: Session, post: Post, platform: str) -> Publication:
 
 
 def publish_post(db: Session, post: Post, actor: User) -> list[Outcome]:
-    if post.status not in {"approved", "published"}:
+    if post.status not in {"approved", "published", "pairs_published", "all_published"}:
         raise ValueError("Публиковать можно только одобренный пост")
 
     texts = post.platforms or {}
@@ -108,7 +108,11 @@ def publish_post(db: Session, post: Post, actor: User) -> list[Outcome]:
     if outcomes and all(
         item.status in {"published", "manual_pending"} for item in outcomes
     ):
-        post.status = "published"
+        post.status = (
+            "all_published"
+            if post.liquidity_pairs_published_at is not None
+            else "published"
+        )
         post.published_at = datetime.now(timezone.utc)
     db.flush()
     return outcomes

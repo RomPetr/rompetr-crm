@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% set ai = ai_changes if ai_changes is defined and ai_changes else {} %}
 {% set usage = usage if usage is defined and usage else {"compose_used": 0, "image_used": 0, "compose_limit": 0, "image_limit": 0, "publications": 0, "publication_limit": 0} %}
-{% set manual_copy = post.status == "published" %}
+{% set manual_copy = post.status in ["published", "all_published"] %}
 {% block title %}{{ post.title or "Черновик" }}
 {% endblock %}
 {% block content %}
@@ -10,14 +10,14 @@
 {% endif %}
 <div class="head-row">
   <h1>{{ post.title or "Без названия" }}</h1>
-  <span class="badge status-{{ post.status }}">{{ post.status }}</span>
+  <span class="badge status-{{ post.status }}">{{ post.status|status_label }}</span>
 </div>
 {% if editable and user and user.role == "admin" %}
 <div class="pair-search-banner" id="pair-search-banner" hidden role="status" aria-live="polite">
   <span class="spinner" aria-hidden="true"></span>
   <div>
-    <strong>Идёт поиск пар ликвидности…</strong>
-    <p class="muted">Запрашиваю Raydium API и подбираю пары без повторов. Обычно занимает 10–30 секунд, не закрывайте страницу.</p>
+    <strong id="pair-search-title">Идёт поиск пар ликвидности…</strong>
+    <p class="muted" id="pair-search-note">Запрашиваю Raydium API и подбираю пары без повторов. Обычно занимает 10–30 секунд, не закрывайте страницу.</p>
     <p class="muted">Прошло: <span id="pair-search-timer">0</span> с · <span id="pair-search-hint" hidden>дольше обычного, запрос к Raydium API затянулся — подождите ещё или обновите страницу.</span></p>
   </div>
 </div>
@@ -25,7 +25,7 @@
 {% if message == "saved" %}<p class="ok">Сохранено.</p>{% endif %}
 {% if message == "check" %}<p class="ok">Проверка пройдена.</p>{% endif %}
 {% if message == "submitted" %}
-  {% if post.status in ["approved", "published"] %}
+  {% if post.status in ["approved", "published", "all_published"] %}
     <p class="ok">Подтверждено администратором.</p>
   {% elif post.status == "rejected" %}
     <p class="ok">Пост отклонён.</p>
@@ -37,6 +37,7 @@
 {% if message == "image_deleted" %}<p class="ok">Изображение удалено.</p>{% endif %}
 {% if message == "liquidity_pairs" %}<p class="ok">Пары ликвидности сгенерированы.</p>{% endif %}
 {% if message == "liquidity_pairs_saved" %}<p class="ok">Текст пар ликвидности сохранён.</p>{% endif %}
+{% if message == "liquidity_pairs_published" %}<p class="ok">Пары ликвидности опубликованы в Telegram.</p>{% endif %}
 {% if message == "published" %}<p class="ok">Публикация выполнена.</p>{% endif %}
 {% if message == "approved" %}<p class="ok">Пост одобрен.</p>{% endif %}
 {% if message == "rejected" %}<p class="ok">Пост отклонён.</p>{% endif %}
@@ -73,7 +74,7 @@
 {% endif %}
 {% if post.approved_at and moderator %}
   <p class="muted">
-    {% if post.status in ["approved", "published"] %}
+    {% if post.status in ["approved", "published", "all_published"] %}
       Модерация пройдена
     {% else %}
       Модерация: отклонено
@@ -206,7 +207,7 @@
     <p class="ok">Пост одобрен. Можно публиковать.</p>
   {% elif post.status == "rejected" %}
     <p class="muted">Пост отклонён{% if post.rejection_reason %}: {{ post.rejection_reason }}{% endif %}.</p>
-  {% elif post.status == "published" %}
+  {% elif post.status in ["published", "all_published"] %}
     <p class="muted">Пост опубликован.</p>
   {% else %}
     <p class="muted">Черновик ещё не отправлен на проверку.</p>
@@ -263,10 +264,19 @@
         {% for warning in pair_meta.get("warnings") %}<li>{{ warning }}</li>{% endfor %}
       </ul>
     {% endif %}
+    <p class="muted">«Опубликовать» сразу отправит текст в Telegram-группу. Статус черновика станет Pairs Published, а если новость уже опубликована — All Published.</p>
     <div class="card-actions">
       <button class="button" type="submit">Найти пары</button>
       <button class="button secondary" type="submit" formaction="/drafts/{{ post.id }}/liquidity-pairs">Сохранить текст</button>
+      {% if post.liquidity_pairs_published_at %}
+        <button class="button published" type="button" disabled>Опубликовано</button>
+      {% else %}
+        <button class="button" type="submit" formaction="/drafts/{{ post.id }}/liquidity-pairs/publish">Опубликовать</button>
+      {% endif %}
     </div>
+    {% if post.liquidity_pairs_published_at %}
+      <p class="ok">Пары опубликованы в Telegram: {{ post.liquidity_pairs_published_at.strftime("%Y-%m-%d %H:%M") }} UTC.</p>
+    {% endif %}
   </form>
   {% endif %}
   <form method="post" action="/drafts/{{ post.id }}/generate-image" class="card">
@@ -368,13 +378,13 @@
 </section>
 {% endif %}
 
-{% if user and (user.role == "guest" or post.status in ["approved", "published"] or (user.role == "admin" and check_ok)) %}
+{% if user and (user.role == "guest" or post.status in ["approved", "published", "pairs_published", "all_published"] or (user.role == "admin" and check_ok)) %}
 <section class="card note">
   <h2>Публикация</h2>
   {% if user.role == "guest" %}
     <p class="muted">Гостевой доступ: публикация возможна после одобрения администратором и при положительном остатке публикаций.</p>
     <div class="actions-row">
-      {% if post.status == "published" %}
+      {% if post.status in ["published", "all_published"] %}
         <button class="button published" type="button" disabled>Опубликовано</button>
       {% elif post.status == "approved" and usage.publications < usage.publication_limit %}
         <form method="post" action="/drafts/{{ post.id }}/publish">
@@ -386,7 +396,7 @@
       {% endif %}
       <span class="badge usage-badge{% if usage.publications >= usage.publication_limit %} exhausted{% endif %}">Публикаций: осталось {{ usage.publication_remaining }}</span>
     </div>
-    {% if post.status == "published" %}
+    {% if post.status in ["published", "all_published"] %}
       <p class="ok">Опубликовано. Повторная публикация отключена.</p>
     {% elif post.status == "approved" and usage.publications >= usage.publication_limit %}
       <p class="muted">Остаток публикаций исчерпан. Попросите администратора увеличить лимит.</p>
@@ -394,12 +404,12 @@
       <p class="muted">Публикация станет доступна после одобрения администратором.</p>
     {% endif %}
   {% else %}
-    {% if post.status not in ["approved", "published"] and check_ok %}
+    {% if post.status not in ["approved", "published", "all_published"] and check_ok %}
       <p class="ok">Проверка пройдена — можно публиковать.</p>
     {% endif %}
     <p class="muted">VK и Telegram уйдут сразу. X появится как ручная очередь с готовой ссылкой.</p>
     <div class="actions-row">
-      {% if post.status == "published" %}
+      {% if post.status in ["published", "all_published"] %}
         <button class="button published" type="button" disabled>Опубликовано</button>
       {% else %}
       <form method="post" action="/drafts/{{ post.id }}/publish">
@@ -409,7 +419,7 @@
       {% endif %}
       <span class="badge usage-badge">Публикаций: без лимита</span>
     </div>
-    {% if post.status == "published" %}
+    {% if post.status in ["published", "all_published"] %}
       <p class="ok">Опубликовано. Повторная публикация отключена.</p>
     {% endif %}
   {% endif %}
