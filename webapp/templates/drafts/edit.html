@@ -12,13 +12,16 @@
   <h1>{{ post.title or "Без названия" }}</h1>
   <span class="badge status-{{ post.status }}">{{ post.status|status_label }}</span>
 </div>
-{% if editable and user and user.role == "admin" %}
-<div class="pair-search-banner" id="pair-search-banner" hidden role="status" aria-live="polite">
+{% if user and user.role == "admin" %}
+<div class="pair-progress" id="pair-progress" hidden role="status" aria-live="polite" aria-atomic="true">
   <span class="spinner" aria-hidden="true"></span>
-  <div>
-    <strong id="pair-search-title">Идёт поиск пар ликвидности…</strong>
-    <p class="muted" id="pair-search-note">Запрашиваю Raydium API и подбираю пары без повторов. Обычно занимает 10–30 секунд, не закрывайте страницу.</p>
-    <p class="muted">Прошло: <span id="pair-search-timer">0</span> с · <span id="pair-search-hint" hidden>дольше обычного, запрос к Raydium API затянулся — подождите ещё или обновите страницу.</span></p>
+  <div class="pair-progress-body">
+    <strong id="pair-progress-title">Ищу пары ликвидности…</strong>
+    <p class="muted" id="pair-progress-note">Запрашиваю Raydium API и подбираю пары без повторов. Обычно занимает 10–30 секунд, не закрывайте страницу.</p>
+    <p class="muted pair-progress-meta">
+      Прошло: <span id="pair-progress-timer">0</span> с
+      <span id="pair-progress-hint" class="pair-progress-hint" hidden>· дольше обычного, подождите ещё или обновите страницу.</span>
+    </p>
   </div>
 </div>
 {% endif %}
@@ -266,12 +269,14 @@
     {% endif %}
     <p class="muted">«Опубликовать» сразу отправит текст в Telegram-группу. Статус черновика станет Pairs Published, а если новость уже опубликована — All Published.</p>
     <div class="card-actions">
-      <button class="button" type="submit">Найти пары</button>
-      <button class="button secondary" type="submit" formaction="/drafts/{{ post.id }}/liquidity-pairs">Сохранить текст</button>
+      <button class="button" type="submit" data-progress="generate">Найти пары</button>
+      <button class="button secondary" type="submit" data-progress="save"
+              formaction="/drafts/{{ post.id }}/liquidity-pairs">Сохранить текст</button>
       {% if post.liquidity_pairs_published_at %}
         <button class="button published" type="button" disabled>Опубликовано</button>
       {% else %}
-        <button class="button" type="submit" formaction="/drafts/{{ post.id }}/liquidity-pairs/publish">Опубликовать</button>
+        <button class="button" type="submit" data-progress="publish"
+                formaction="/drafts/{{ post.id }}/liquidity-pairs/publish">Опубликовать</button>
       {% endif %}
     </div>
     {% if post.liquidity_pairs_published_at %}

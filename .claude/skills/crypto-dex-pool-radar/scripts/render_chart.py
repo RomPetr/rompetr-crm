@@ -48,13 +48,13 @@ def load_candles(path: Path) -> list[list[float]]:
             continue
         try:
             ts = float(row[0])
-            o, h, l, c = (float(row[i]) for i in range(1, 5))
+            o, h, low, c = (float(row[i]) for i in range(1, 5))
             v = float(row[5]) if len(row) > 5 and row[5] is not None else 0.0
         except (TypeError, ValueError):
             continue
-        if not all(math.isfinite(x) for x in (ts, o, h, l, c, v)):
+        if not all(math.isfinite(x) for x in (ts, o, h, low, c, v)):
             continue
-        cleaned.append([ts, o, h, l, c, v])
+        cleaned.append([ts, o, h, low, c, v])
 
     if len(cleaned) < 2:
         raise ValueError("No valid OHLCV rows")
@@ -174,11 +174,15 @@ def make_svg(candles: list[list[float]], pair: str, tf: str, source_url: str) ->
   <text x="{left}" y="50" fill="#94a3b8" font-size="12" font-family="Arial, sans-serif">{subtitle}</text>
   {''.join(grid_lines)}
   <polygon points="{area_points}" fill="url(#area)"/>
-  <polyline points="{line_points}" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="{line_points}" fill="none" stroke="#38bdf8"
+    stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
   <circle cx="{x_at(len(candles) - 1):.2f}" cy="{y_at(closes[-1]):.2f}" r="4" fill="{change_color}"/>
-  <text x="{left}" y="{height - 26}" fill="#64748b" font-size="11" font-family="Arial, sans-serif">{first_ts}</text>
-  <text x="{left + plot_w}" y="{height - 26}" fill="#64748b" font-size="11" font-family="Arial, sans-serif" text-anchor="end">{last_ts}</text>
-  <text x="{left}" y="{height - 8}" fill="#475569" font-size="10" font-family="Arial, sans-serif">Source: {safe_source}</text>
+  <text x="{left}" y="{height - 26}" fill="#64748b" font-size="11"
+    font-family="Arial, sans-serif">{first_ts}</text>
+  <text x="{left + plot_w}" y="{height - 26}" fill="#64748b" font-size="11"
+    font-family="Arial, sans-serif" text-anchor="end">{last_ts}</text>
+  <text x="{left}" y="{height - 8}" fill="#475569" font-size="10"
+    font-family="Arial, sans-serif">Source: {safe_source}</text>
 </svg>
 """
 

@@ -126,9 +126,12 @@ def test_generate_pairs_works_for_published_empty_post(client, monkeypatch, tmp_
 
     page = client.get(f"/drafts/{post_id}")
     assert "Сгенерировать пары ликвидности" in page.text
-    assert 'id="pair-search-banner"' in page.text
+    assert 'id="pair-progress"' in page.text
     assert 'id="pair-generate-form"' in page.text
     assert 'name="liquidity_pairs"' in page.text
+    assert 'data-progress="generate"' in page.text
+    assert 'data-progress="save"' in page.text
+    assert 'data-progress="publish"' in page.text
 
     response = client.post(
         f"/drafts/{post_id}/liquidity-pairs/generate",
@@ -383,8 +386,9 @@ def test_liquidity_pairs_panel_is_admin_only(client):
 
     page = client.get(f"/drafts/{post_id}")
     assert "Сгенерировать пары ликвидности" not in page.text
-    assert 'id="pair-search-banner"' not in page.text
+    assert 'id="pair-progress"' not in page.text
     assert 'name="liquidity_pairs"' not in page.text
+    assert 'data-progress="generate"' not in page.text
 
     generate = client.post(
         f"/drafts/{post_id}/liquidity-pairs/generate",

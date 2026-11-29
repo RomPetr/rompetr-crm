@@ -336,19 +336,39 @@ select {
 .stat-link:hover h2 { color: var(--accent-2); text-decoration: underline; }
 
 .job-wait { border-color: var(--accent); }
-.pair-search-banner {
+.pair-progress {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 50;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 14px;
-  margin: 18px 0 0;
-  padding: 14px 18px;
+  width: min(430px, calc(100vw - 32px));
+  padding: 16px 18px;
   border: 1px solid var(--accent);
-  border-radius: 12px;
-  background: rgba(124, 92, 255, 0.12);
+  border-radius: 14px;
+  background: var(--surface-2);
+  box-shadow: 0 18px 50px rgba(3, 7, 18, 0.55);
 }
-.pair-search-banner[hidden] { display: none; }
-.pair-search-banner .spinner { flex: 0 0 auto; margin-bottom: 0; }
-.pair-search-banner p { margin: 2px 0 0; }
+.pair-progress[hidden] { display: none; }
+.pair-progress .spinner {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  margin: 2px 0 0;
+}
+.pair-progress-body { min-width: 0; }
+.pair-progress strong { display: block; margin-bottom: 4px; }
+.pair-progress p { margin: 2px 0 0; font-size: 13px; line-height: 1.45; }
+.pair-progress-meta { white-space: normal; }
+.pair-progress-hint { color: var(--accent-2); }
+@media (max-width: 640px) {
+  .pair-progress {
+    right: 16px;
+    bottom: 16px;
+  }
+}
 .spinner {
   width: 28px;
   height: 28px;
