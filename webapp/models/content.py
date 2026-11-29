@@ -56,6 +56,8 @@ class Post(Base):
     source_publisher: Mapped[str] = mapped_column(String(64), nullable=False, default="")
     source_published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     image_prompt: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    liquidity_pairs: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    liquidity_pairs_meta: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     platforms: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     platforms_enabled: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     image_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)

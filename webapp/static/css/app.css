@@ -150,6 +150,31 @@ h2 { font-size: 20px; margin: 0 0 8px; }
 .action-grid > .card > h2 { margin-bottom: 0; }
 .action-grid > .card > .card-actions { margin-top: auto; }
 
+.action-grid > .card.pair-card { grid-column: span 2; }
+.pair-label { display: grid; gap: 6px; color: var(--muted); font-size: 14px; }
+.pair-textarea {
+  width: 100%;
+  min-height: 190px;
+  resize: vertical;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+  padding: 10px 12px;
+}
+.pair-textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pair-meta { font-size: 12px; word-break: break-all; }
+.pair-warnings {
+  margin: 0;
+  padding-left: 18px;
+  color: #fbbf24;
+  font-size: 13px;
+}
+@media (max-width: 640px) {
+  .action-grid > .card.pair-card { grid-column: auto; }
+}
+
 .card {
   background: var(--surface);
   border: 1px solid var(--border);

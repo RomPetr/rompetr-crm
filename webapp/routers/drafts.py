@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from urllib.parse import urlencode
+
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from sqlalchemy import select
@@ -11,7 +13,7 @@ from webapp.deps import csrf_protect, require_user
 from webapp.models.content import Asset, Post, Publication
 from webapp.models.system import Job
 from webapp.models.user import User
-from webapp.services import audit, jobs, media, posts
+from webapp.services import audit, jobs, media, pool_radar, posts
 from webapp.services import publish as publish_service
 from webapp.services import usage as usage_service
 from webapp.templating import render
@@ -21,11 +23,36 @@ router = APIRouter(
 )
 
 
+LIQUIDITY_PAIRS_LIMIT = 4096
+
+
 def _get_post(db: Session, post_id: int, user: User) -> Post:
     post = db.get(Post, post_id)
     if post is None or not posts.can_view(post, user):
         raise HTTPException(status_code=404)
     return post
+
+
+def _redirect_draft(post_id: int, **params: str) -> RedirectResponse:
+    return RedirectResponse(f"/drafts/{post_id}?{urlencode(params)}", status_code=303)
+
+
+def _liquidity_pairs_meta(result: pool_radar.SearchPairResult) -> dict:
+    meta = result.payload.get("meta") or {}
+    source = result.payload.get("source") or {}
+    return {
+        "generation": result.payload.get("generation"),
+        "generated_at": result.payload.get("generated_at"),
+        "out_dir": str(result.out_dir),
+        "json_path": str(result.json_path),
+        "md_path": str(result.md_path),
+        "text_path": str(result.text_path),
+        "warnings": list(meta.get("warnings") or []),
+        "dex": "raydium-clmm",
+        "mode": "all",
+        "top": 3,
+        "source": source.get("name") or "Raydium API v3",
+    }
 
 
 def _values(post: Post) -> dict:
@@ -181,6 +208,74 @@ async def save_draft(post_id: int, request: Request, db: Session = Depends(get_d
     audit.log_action(db, "post.saved", actor_id=user.id, entity_type="post", entity_id=str(post.id))
     db.commit()
     return RedirectResponse(f"/drafts/{post_id}?ok=saved", status_code=303)
+
+
+@router.post("/drafts/{post_id}/liquidity-pairs/generate")
+def generate_liquidity_pairs(post_id: int, request: Request, db: Session = Depends(get_db)):
+    user: User = request.state.user
+    post = _get_post(db, post_id, user)
+    if user.role != "admin":
+        raise HTTPException(status_code=403, detail="Генерация пар доступна только администратору")
+    try:
+        result = pool_radar.search_pairs(
+            out_root=get_settings().pool_radar_path,
+            top=3,
+            mode="all",
+            dex="raydium-clmm",
+        )
+    except (pool_radar.PoolRadarError, OSError) as exc:
+        return _redirect_draft(post_id, error=f"Не удалось получить пары: {exc}")
+
+    text = str(result.payload.get("telegram_text") or "").strip()
+    if not text:
+        return _redirect_draft(post_id, error="Raydium API вернул пустой текст пар")
+    if len(text) > LIQUIDITY_PAIRS_LIMIT:
+        return _redirect_draft(
+            post_id,
+            error=f"Текст пар длиннее {LIQUIDITY_PAIRS_LIMIT} символов",
+        )
+
+    post.liquidity_pairs = text
+    post.liquidity_pairs_meta = _liquidity_pairs_meta(result)
+    audit.log_action(
+        db,
+        "post.liquidity_pairs_generated",
+        actor_id=user.id,
+        entity_type="post",
+        entity_id=str(post.id),
+        meta={
+            "generation": post.liquidity_pairs_meta.get("generation"),
+            "out_dir": post.liquidity_pairs_meta.get("out_dir"),
+        },
+    )
+    db.commit()
+    return _redirect_draft(post_id, ok="liquidity_pairs")
+
+
+@router.post("/drafts/{post_id}/liquidity-pairs")
+async def save_liquidity_pairs(post_id: int, request: Request, db: Session = Depends(get_db)):
+    user: User = request.state.user
+    post = _get_post(db, post_id, user)
+    if user.role != "admin":
+        raise HTTPException(status_code=403, detail="Редактирование пар доступно только администратору")
+    form = await request.form()
+    text = str(form.get("liquidity_pairs", "")).strip()
+    if len(text) > LIQUIDITY_PAIRS_LIMIT:
+        return _redirect_draft(
+            post_id,
+            error=f"Текст пар длиннее {LIQUIDITY_PAIRS_LIMIT} символов",
+        )
+    post.liquidity_pairs = text
+    audit.log_action(
+        db,
+        "post.liquidity_pairs_saved",
+        actor_id=user.id,
+        entity_type="post",
+        entity_id=str(post.id),
+        meta={"chars": len(text)},
+    )
+    db.commit()
+    return _redirect_draft(post_id, ok="liquidity_pairs_saved")
 
 
 @router.post("/drafts/{post_id}/check")

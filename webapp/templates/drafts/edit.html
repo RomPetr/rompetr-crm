@@ -25,6 +25,8 @@
 {% endif %}
 {% if message == "image" %}<p class="ok">Изображение загружено.</p>{% endif %}
 {% if message == "image_deleted" %}<p class="ok">Изображение удалено.</p>{% endif %}
+{% if message == "liquidity_pairs" %}<p class="ok">Пары ликвидности сгенерированы.</p>{% endif %}
+{% if message == "liquidity_pairs_saved" %}<p class="ok">Текст пар ликвидности сохранён.</p>{% endif %}
 {% if message == "published" %}<p class="ok">Публикация выполнена.</p>{% endif %}
 {% if message == "approved" %}<p class="ok">Пост одобрен.</p>{% endif %}
 {% if message == "rejected" %}<p class="ok">Пост отклонён.</p>{% endif %}
@@ -203,6 +205,7 @@
 {% endif %}
 
 {% if editable %}
+{% set pair_meta = post.liquidity_pairs_meta or {} %}
 <div class="grid action-grid">
   <div class="card">
     <h2>Проверка</h2>
@@ -211,16 +214,6 @@
       <button class="button secondary" type="submit" form="draft-form" formaction="/drafts/{{ post.id }}/check">Проверить</button>
     </div>
   </div>
-  {% if user and user.role not in ["admin", "moderator"] %}
-  <form method="post" action="/drafts/{{ post.id }}/submit" class="card">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <h2>Модерация</h2>
-    <p class="muted">Отправить админу или модератору на одобрение.</p>
-    <div class="card-actions">
-      <button class="button secondary" type="submit">На проверку</button>
-    </div>
-  </form>
-  {% endif %}
   {% if user and user.role in ["admin", "guest"] %}
   <form method="post" action="/drafts/{{ post.id }}/generate-news" class="card">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -238,14 +231,34 @@
     </div>
   </form>
   {% endif %}
-  <form method="post" action="/drafts/{{ post.id }}/ai-check" class="card">
+  {% if user and user.role == "admin" %}
+  <form method="post" action="/drafts/{{ post.id }}/liquidity-pairs/generate" class="card pair-card">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <h2>AI-перевод</h2>
-    <p class="muted">Переводит включённые тексты на русский и проверяет формулировки. X остаётся английским.</p>
+    <h2>Сгенерировать пары ликвидности</h2>
+    <p class="muted">Raydium CLMM: по три пары в категориях низкого, среднего и высокого риска. Не зависит от полей новости и статуса черновика.</p>
+    {% if pair_meta.get("generated_at") %}
+      <p class="muted pair-meta">
+        Последняя генерация: {{ pair_meta.get("generated_at") }}
+        {% if pair_meta.get("generation") %}· поколение {{ pair_meta.get("generation") }}{% endif %}
+        {% if pair_meta.get("md_path") %}<br>Markdown: {{ pair_meta.get("md_path") }}{% endif %}
+      </p>
+    {% else %}
+      <p class="muted">Генераций ещё не было.</p>
+    {% endif %}
+    <label class="pair-label" for="liquidity_pairs">liquidity_pairs — текст для Telegram-группы
+      <textarea id="liquidity_pairs" name="liquidity_pairs" rows="10" maxlength="4096" class="pair-textarea" spellcheck="false" placeholder="Нажмите «Найти пары» или вставьте текст вручную">{{ post.liquidity_pairs }}</textarea>
+    </label>
+    {% if pair_meta.get("warnings") %}
+      <ul class="pair-warnings">
+        {% for warning in pair_meta.get("warnings") %}<li>{{ warning }}</li>{% endfor %}
+      </ul>
+    {% endif %}
     <div class="card-actions">
-      <button class="button secondary" type="submit">Запустить</button>
+      <button class="button" type="submit">Найти пары</button>
+      <button class="button secondary" type="submit" formaction="/drafts/{{ post.id }}/liquidity-pairs">Сохранить текст</button>
     </div>
   </form>
+  {% endif %}
   <form method="post" action="/drafts/{{ post.id }}/generate-image" class="card">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <h2>Сгенерировать PNG</h2>
@@ -270,6 +283,14 @@
       <button class="button secondary" type="submit">Загрузить</button>
     </div>
   </form>
+  <form method="post" action="/drafts/{{ post.id }}/ai-check" class="card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <h2>AI-перевод</h2>
+    <p class="muted">Переводит включённые тексты на русский и проверяет формулировки. X остаётся английским.</p>
+    <div class="card-actions">
+      <button class="button secondary" type="submit">Запустить</button>
+    </div>
+  </form>
   <form method="post" action="/drafts/{{ post.id }}/archive" class="card">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <h2>Архив</h2>
@@ -278,6 +299,16 @@
       <button class="button secondary" type="submit">В архив</button>
     </div>
   </form>
+  {% if user and user.role not in ["admin", "moderator"] %}
+  <form method="post" action="/drafts/{{ post.id }}/submit" class="card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <h2>Модерация</h2>
+    <p class="muted">Отправить админу или модератору на одобрение.</p>
+    <div class="card-actions">
+      <button class="button secondary" type="submit">На проверку</button>
+    </div>
+  </form>
+  {% endif %}
 </div>
 {% endif %}
 
