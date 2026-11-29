@@ -920,6 +920,32 @@ $//'`.
   Telegram не вызывался.
 - VPS не деплоился.
 
+### 2026-11-29 — деплой Pool Radar на VPS (этап 7)
+
+- Push `bbc007e..39635fd`; на VPS `git pull --ff-only` под `cpapp` до
+  `39635fd`.
+- Перед миграцией создан бэкап:
+  `var/backups/pre-pool-radar-20261129.dump` (136K, 144 записи `pg_restore -l`).
+- `alembic upgrade head` от `rompetr_app` (владелец таблиц):
+  `f6a1b2c3d4e5 -> b7c1e4a9f2d3 -> c9d2e5f7a1b3`; `alembic current` — head.
+  Проверены колонка `posts.liquidity_pairs_published_at` и constraint
+  `ck_posts_status` с новыми статусами.
+- Созданы `/srv/rompetr/crm/pool-radar` и `pool-radar/state`
+  (`cpapp:cpmedia`, режим `2775`). В `rompetr-web.service` и
+  `rompetr-worker.service` добавлен
+  `ReadWritePaths=/srv/rompetr/crm/pool-radar`; units сохранены как
+  `*.bak-20261129`, выполнен `daemon-reload`, сервисы перезапущены.
+- Smoke CLI от `cpapp`: `OK: поколение 1`,
+  `pool-radar/2026-11-29-065256-search-pair/`, JSON/Markdown/TXT созданы,
+  владелец `cpapp:cpmedia`; `git status` на VPS чистый.
+- `/healthz` локально и `https://rompetr.autos/healthz` — 200;
+  `rompetr-web` и `rompetr-worker` — active.
+- `CLAUDE_MODEL` на VPS уже `deepseek-flash`; `app.env` не менялся.
+- Локально: pytest — 90 тестов, ruff — чисто. В production venv на VPS нет
+  pytest; `compileall -q webapp` — OK.
+- Панель в UI ещё не проверялась вручную — приглашён Хозяин на VPS.
+  Реальная отправка в Telegram не выполнялась.
+
 ---
 
 ## 3. Открытые вопросы

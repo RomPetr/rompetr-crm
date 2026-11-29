@@ -1,9 +1,10 @@
 # Панель «Пары ликвидности» — этапы, чек-лист и план деплоя
 
 Дата: 2026-11-29  
-Статус: этапы 1–6 реализованы на DEV, тесты проходят; ожидается ручная
-проверка Хозяина. Продакшн-VPS не изменялся, реальная отправка в Telegram
-возможна только по нажатию кнопки Хозяином.
+Статус: этапы 1–7 реализованы; код задеплоен на VPS (`39635fd`), миграции
+применены, CLI smoke-тест прошёл. Ожидается ручная проверка панели Хозяином
+на VPS. Реальная отправка в Telegram возможна только по нажатию кнопки
+Хозяином.
 
 ## 1. Цель
 
@@ -150,18 +151,19 @@ Raydium CLMM:
 
 ### Этап 7. VPS
 
-- [ ] Коммит и push (после согласования).
-- [ ] `git pull --ff-only` на VPS.
-- [ ] `alembic upgrade head` от пользователя-мигратора (миграции
+- [x] Коммит и push (после согласования).
+- [x] `git pull --ff-only` на VPS.
+- [x] `alembic upgrade head` от пользователя-мигратора (миграции
       `b7c1e4a9f2d3` и `c9d2e5f7a1b3`).
-- [ ] Проверить пользователя сервиса и `ProtectSystem`/`ReadWritePaths`.
-- [ ] Создать `/srv/rompetr/crm/pool-radar` с правами сервиса.
-- [ ] Прописать `POOL_RADAR_ROOT`, если нужен абсолютный путь.
-- [ ] Перезапустить `rompetr-web` и `rompetr-worker`.
-- [ ] Smoke-тест CLI от имени сервиса.
+- [x] Проверить пользователя сервиса и `ProtectSystem`/`ReadWritePaths`.
+- [x] Создать `/srv/rompetr/crm/pool-radar` с правами сервиса.
+- [x] `POOL_RADAR_ROOT` не понадобился: используется путь по умолчанию
+      относительно корня проекта.
+- [x] Перезапустить `rompetr-web` и `rompetr-worker`.
+- [x] Smoke-тест CLI от имени сервиса.
 - [ ] Smoke-тест панели на `/drafts/<id>` (пустой и `published`).
-- [ ] Проверить, что файлы появляются и доступны веб-приложению.
-- [ ] Записать деплой в `docs/DEPLOY-JOURNAL.md`.
+- [x] Проверить, что файлы появляются и доступны веб-приложению.
+- [x] Записать деплой в `docs/DEPLOY-JOURNAL.md`.
 
 ### Этап 8. Приёмка
 
@@ -323,12 +325,13 @@ git pull --ff-only
 ### 8.3. Папка и права
 
 ```bash
-sudo install -d -o rompetr -g rompetr -m 750 /srv/rompetr/crm/pool-radar
-sudo install -d -o rompetr -g rompetr -m 750 /srv/rompetr/crm/pool-radar/state
+sudo install -d -o cpapp -g cpmedia -m 2775 /srv/rompetr/crm/pool-radar
+sudo install -d -o cpapp -g cpmedia -m 2775 /srv/rompetr/crm/pool-radar/state
 ```
 
-Если пользователь сервиса не `rompetr`, взять его из `systemctl cat`.
-Папка должна быть доступна на запись процессу веб-приложения и CLI.
+Фактические пользователи сервиса на VPS: `cpapp` (web) и `cpworker`
+(worker), общая группа `cpmedia`. Папка должна быть доступна на запись
+процессу веб-приложения и CLI.
 
 ### 8.4. Переменные окружения
 
@@ -362,7 +365,7 @@ sudo systemctl status rompetr-web rompetr-worker --no-pager
 
 ```bash
 cd /srv/rompetr/crm
-sudo -u rompetr bash -lc '
+sudo -u cpapp bash -lc '
   set -a
   . /etc/rompetr-crm/app.env
   set +a
