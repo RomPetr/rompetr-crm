@@ -336,6 +336,19 @@ select {
 .stat-link:hover h2 { color: var(--accent-2); text-decoration: underline; }
 
 .job-wait { border-color: var(--accent); }
+.pair-search-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 18px 0 0;
+  padding: 14px 18px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  background: rgba(124, 92, 255, 0.12);
+}
+.pair-search-banner[hidden] { display: none; }
+.pair-search-banner .spinner { flex: 0 0 auto; margin-bottom: 0; }
+.pair-search-banner p { margin: 2px 0 0; }
 .spinner {
   width: 28px;
   height: 28px;

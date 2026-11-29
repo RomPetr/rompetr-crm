@@ -12,6 +12,16 @@
   <h1>{{ post.title or "Без названия" }}</h1>
   <span class="badge status-{{ post.status }}">{{ post.status }}</span>
 </div>
+{% if editable and user and user.role == "admin" %}
+<div class="pair-search-banner" id="pair-search-banner" hidden role="status" aria-live="polite">
+  <span class="spinner" aria-hidden="true"></span>
+  <div>
+    <strong>Идёт поиск пар ликвидности…</strong>
+    <p class="muted">Запрашиваю Raydium API и подбираю пары без повторов. Обычно занимает 10–30 секунд, не закрывайте страницу.</p>
+    <p class="muted">Прошло: <span id="pair-search-timer">0</span> с · <span id="pair-search-hint" hidden>дольше обычного, запрос к Raydium API затянулся — подождите ещё или обновите страницу.</span></p>
+  </div>
+</div>
+{% endif %}
 {% if message == "saved" %}<p class="ok">Сохранено.</p>{% endif %}
 {% if message == "check" %}<p class="ok">Проверка пройдена.</p>{% endif %}
 {% if message == "submitted" %}
@@ -232,7 +242,7 @@
   </form>
   {% endif %}
   {% if user and user.role == "admin" %}
-  <form method="post" action="/drafts/{{ post.id }}/liquidity-pairs/generate" class="card pair-card">
+  <form id="pair-generate-form" method="post" action="/drafts/{{ post.id }}/liquidity-pairs/generate" class="card pair-card">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <h2>Сгенерировать пары ликвидности</h2>
     <p class="muted">Raydium CLMM: по три пары в категориях низкого, среднего и высокого риска. Не зависит от полей новости и статуса черновика.</p>
@@ -410,5 +420,6 @@
 <script src="/static/js/publisher.js" defer></script>
 <script src="/static/js/job_wait.js" defer></script>
 <script src="/static/js/draft_toggles.js" defer></script>
+<script src="/static/js/pair_search_wait.js" defer></script>
 {% if manual_copy %}<script src="/static/js/copy_fields.js" defer></script>{% endif %}
 {% endblock %}

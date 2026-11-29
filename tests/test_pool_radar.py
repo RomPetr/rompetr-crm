@@ -173,7 +173,7 @@ def test_search_pair_does_not_repeat_pairs_before_cooldown(tmp_path: Path, monke
     for pair in first_pairs:
         record = state["pairs"][pair]
         assert record["last_generation"] == 1
-        assert 7 <= record["cooldown"] <= 10
+        assert 5 <= record["cooldown"] <= 7
 
 
 def test_search_pair_low_mode_only(tmp_path: Path, monkeypatch):

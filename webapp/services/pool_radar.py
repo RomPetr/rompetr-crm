@@ -34,8 +34,8 @@ RISK_EMOJI = {
     "med_risk": "🟡",
     "high_risk": "🔴",
 }
-COOLDOWN_MIN = 7
-COOLDOWN_MAX = 10
+COOLDOWN_MIN = 5
+COOLDOWN_MAX = 7
 TVL_FLOOR_USD = 100_000
 PAGE_SIZE = 100
 INITIAL_PAGES = 4
@@ -769,8 +769,9 @@ def _markdown(payload: dict[str, Any]) -> str:
             "- APR — не APY; доходность не гарантирована и может упасть.",
             "- CLMM: возможен выход цены из диапазона и потеря стоимости из-за IL.",
             "- Пара может быть помечена `unverified_token`: токен вне белого списка.",
-            "- Повтор пары возможен только после 7–10 новых генераций; при нехватке "
-            "свежих кандидатов это правило может быть ослаблено с предупреждением.",
+            f"- Повтор пары возможен только после {COOLDOWN_MIN}–{COOLDOWN_MAX} "
+            "новых генераций; при нехватке свежих кандидатов это правило может "
+            "быть ослаблено с предупреждением.",
         ]
     )
     for warning in payload["meta"]["warnings"]:
@@ -861,7 +862,8 @@ def search_pairs(
                 )
             if info["relaxed"]:
                 warnings.append(
-                    f"{tier}: кулдаун 7–10 генераций ослаблен из-за нехватки свежих пар."
+                    f"{tier}: кулдаун {COOLDOWN_MIN}–{COOLDOWN_MAX} генераций "
+                    "ослаблен из-за нехватки свежих пар."
                 )
             if info["tier_mix"]:
                 warnings.append(
