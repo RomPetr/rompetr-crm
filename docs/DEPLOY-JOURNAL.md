@@ -831,6 +831,7 @@ $//'`.
   кулдауна, при нехватке свежих кандидатов — с предупреждением.
 - Файлы: `webapp/services/pool_radar.py`, `webapp/cli.py`, `webapp/config.py`,
   `.env.example`, `tests/test_pool_radar.py`, `docs/POOL-RADAR-PANEL-PLAN.md`.
+- Локальный коммит: `010d396`.
 - Проверки: `ruff check` — чисто; pytest — 80 тестов, все прошли; два реальных
   прогона на DEV дали по 10 строк, повторов между поколениями нет, кулдаун
   записан в диапазоне 7–10.
