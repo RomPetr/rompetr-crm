@@ -149,6 +149,26 @@ def test_search_pair_writes_json_markdown_and_telegram_text(tmp_path: Path, monk
     assert "ohlcv" not in markdown.lower()
     assert payload["telegram_text"] in markdown
 
+    html_text = pool_radar.build_telegram_html(payload["telegram_text"])
+    assert html_text.count("<b>") == 27
+
+
+def test_build_telegram_html_bolds_pair_tvl_and_apr():
+    text = (
+        "🟢 Низкий риск: SOL/USDC; TVL $20.00M; APR 5.00%; "
+        "https://www.geckoterminal.com/solana/pools/x?a=1&b=2\n"
+        "ручная строка <b>"
+    )
+
+    html = pool_radar.build_telegram_html(text)
+
+    first, second = html.splitlines()
+    assert "<b>SOL/USDC</b>" in first
+    assert "<b>TVL $20.00M</b>" in first
+    assert "<b>APR 5.00%</b>" in first
+    assert "a=1&amp;b=2" in first
+    assert second == "ручная строка &lt;b&gt;"
+
 
 def test_search_pair_does_not_repeat_pairs_before_cooldown(tmp_path: Path, monkeypatch):
     monkeypatch.setattr("webapp.services.pool_radar.fetch_pool_rows", _fake_fetch)

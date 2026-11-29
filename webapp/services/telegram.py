@@ -81,7 +81,9 @@ def split_text(text: str, limit: int) -> list[str]:
     return parts or [text[:limit]]
 
 
-def publish(text: str, image_path: Path | None) -> PublishResult:
+def publish(
+    text: str, image_path: Path | None, parse_mode: str | None = None
+) -> PublishResult:
     settings = get_settings()
     token = settings.telegram_bot_token.get_secret_value()
     chat = settings.telegram_chat_id
@@ -96,6 +98,8 @@ def publish(text: str, image_path: Path | None) -> PublishResult:
                 return PublishResult(ok=False, error=f"getMe: {me.get('description')}")
             if image_path and image_path.exists():
                 fields = {"chat_id": chat}
+                if parse_mode:
+                    fields["parse_mode"] = parse_mode
                 if len(text) <= CAPTION_LIMIT:
                     fields["caption"] = text
                 files = {"photo": (image_path.name, image_path.read_bytes(), "image/png")}
@@ -105,7 +109,10 @@ def publish(text: str, image_path: Path | None) -> PublishResult:
                 message_id = result["result"]["message_id"]
                 if len(text) > CAPTION_LIMIT:
                     for part in split_text(text, MESSAGE_LIMIT):
-                        extra = _api(token, "sendMessage", {"chat_id": chat, "text": part})
+                        fields = {"chat_id": chat, "text": part}
+                        if parse_mode:
+                            fields["parse_mode"] = parse_mode
+                        extra = _api(token, "sendMessage", fields)
                         if not extra.get("ok"):
                             return PublishResult(
                                 ok=False, error=f"sendMessage: {extra.get('description')}"
@@ -113,7 +120,10 @@ def publish(text: str, image_path: Path | None) -> PublishResult:
             else:
                 message_id = None
                 for part in split_text(text, MESSAGE_LIMIT):
-                    result = _api(token, "sendMessage", {"chat_id": chat, "text": part})
+                    fields = {"chat_id": chat, "text": part}
+                    if parse_mode:
+                        fields["parse_mode"] = parse_mode
+                    result = _api(token, "sendMessage", fields)
                     if not result.get("ok"):
                         return PublishResult(ok=False, error=f"sendMessage: {result.get('description')}")
                     message_id = result["result"]["message_id"]

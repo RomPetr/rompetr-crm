@@ -906,6 +906,20 @@ $//'`.
   Telegram не вызывался (в тестах `telegram.publish` замокан).
 - VPS не деплоился. Следующие этапы — деплой на VPS и приёмка.
 
+### 2026-11-29 — жирный текст пар в Telegram и фикс модели worker
+
+- При публикации пар в Telegram `pair`, `TVL ...` и `APR ...` выделяются
+  жирным через HTML `<b>`; текст в textarea и `liquidity-pairs.txt` остаётся
+  plain text. `telegram.publish` получил необязательный `parse_mode`; ручные
+  строки экранируются, слишком длинный HTML откатывается к plain text.
+- Причина падения job #14: в `.env` было
+  `CLAUDE_MODEL=deepseek-v4.1-flash:cloud`, а endpoint поддерживает
+  `deepseek-flash` и `deepseek-v4-pro`. Установлено
+  `CLAUDE_MODEL=deepseek-flash`, worker перезапущен.
+- Проверки: `ruff check` — чисто; pytest — 90 тестов, все прошли; реальный
+  Telegram не вызывался.
+- VPS не деплоился.
+
 ---
 
 ## 3. Открытые вопросы

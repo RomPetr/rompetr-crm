@@ -208,10 +208,10 @@ def test_publish_pairs_from_draft_sets_pairs_published(client, monkeypatch):
     )
     assert saved.status_code == 303
 
-    calls: list[tuple[str, object]] = []
+    calls: list[tuple[str, object, str | None]] = []
 
-    def fake_publish(text: str, image_path):
-        calls.append((text, image_path))
+    def fake_publish(text: str, image_path, parse_mode=None):
+        calls.append((text, image_path, parse_mode))
         return SimpleNamespace(
             ok=True,
             external_id="42",
@@ -229,7 +229,14 @@ def test_publish_pairs_from_draft_sets_pairs_published(client, monkeypatch):
     )
     assert response.status_code == 303
     assert response.headers["location"].endswith("?ok=liquidity_pairs_published")
-    assert calls == [(PAIR_TEXT, None)]
+    assert len(calls) == 1
+    sent_text, sent_image, sent_mode = calls[0]
+    assert sent_image is None
+    assert sent_mode == "HTML"
+    assert "<b>SOL/USDC</b>" in sent_text
+    assert "<b>TVL $20.00M</b>" in sent_text
+    assert "<b>APR 5.00%</b>" in sent_text
+    assert "https://www.geckoterminal.com/solana/pools/low-1" in sent_text
 
     db = SessionLocal()
     try:
@@ -273,7 +280,7 @@ def test_publish_pairs_after_news_sets_all_published(client, monkeypatch):
     monkeypatch.setattr(
         telegram,
         "publish",
-        lambda text, image_path: SimpleNamespace(
+        lambda text, image_path, parse_mode=None: SimpleNamespace(
             ok=True, external_id="43", url=None, error=None, unknown=False
         ),
     )
@@ -328,7 +335,7 @@ def test_publish_pairs_rejects_empty_text_and_telegram_error(client, monkeypatch
 
     calls = {"count": 0}
 
-    def fake_publish(text: str, image_path):
+    def fake_publish(text: str, image_path, parse_mode=None):
         calls["count"] += 1
         return SimpleNamespace(
             ok=False, external_id=None, url=None, error="boom", unknown=False

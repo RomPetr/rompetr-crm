@@ -296,7 +296,14 @@ def publish_liquidity_pairs(post_id: int, request: Request, db: Session = Depend
             post_id, error="Пары ликвидности уже опубликованы из этого черновика"
         )
 
-    result = telegram.publish(text, None)
+    html_text = pool_radar.build_telegram_html(text)
+    parse_mode = "HTML"
+    if len(html_text) > telegram.MESSAGE_LIMIT:
+        # Слишком длинный ручной текст: отправляем без разметки, чтобы
+        # не разорвать HTML-теги при делении на части.
+        html_text = text
+        parse_mode = None
+    result = telegram.publish(html_text, None, parse_mode=parse_mode)
     if not result.ok:
         audit.log_action(
             db,

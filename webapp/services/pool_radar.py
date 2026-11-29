@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import random
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -12,6 +13,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from html import escape as html_escape
 from pathlib import Path
 from typing import Any
 
@@ -712,6 +714,37 @@ def build_telegram_text(categories: list[dict[str, Any]]) -> str:
                 f"{item['links']['geckoterminal_pool']}"
             )
     lines.append("Источник: Raydium API v3")
+    return "\n".join(lines)
+
+
+_PAIR_LINE_RE = re.compile(
+    r"^(?P<prefix>.+?:\s)(?P<pair>[^;—]+)[;—]\s*TVL (?P<tvl>[^;—]+)[;—]\s*"
+    r"APR (?P<apr>[^;—]+)[;—]\s*(?P<link>https?://\S+)$"
+)
+
+
+def build_telegram_html(text: str) -> str:
+    """Turn the plain pair text into Telegram HTML with bold values.
+
+    The textarea keeps readable plain text; bold is applied only to the
+    outgoing message. Lines that don't match the pair format are escaped
+    as-is, so manual edits cannot break Telegram's HTML parser.
+    """
+    lines: list[str] = []
+    for line in text.splitlines():
+        match = _PAIR_LINE_RE.match(line)
+        if match:
+            prefix = html_escape(match.group("prefix"))
+            pair = html_escape(match.group("pair").strip())
+            tvl = html_escape(match.group("tvl").strip())
+            apr = html_escape(match.group("apr").strip())
+            link = html_escape(match.group("link").strip())
+            lines.append(
+                f"{prefix}<b>{pair}</b>; <b>TVL {tvl}</b>; "
+                f"<b>APR {apr}</b>; {link}"
+            )
+        else:
+            lines.append(html_escape(line))
     return "\n".join(lines)
 
 
