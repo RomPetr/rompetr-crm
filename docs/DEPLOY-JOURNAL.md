@@ -825,7 +825,8 @@ $//'`.
   `low_risk`, `med_risk`, `high_risk`.
 - Результат пишется в `pool-radar/YYYY-MM-DD-HHMMSS-search-pair/`:
   `pool-radar.json`, `pool-radar.md`, `liquidity-pairs.txt` (9 строк с парами
-  + 10-я строка «Источник»). OHLCV и графики не создаются.
+  + 10-я строка `Источник: Raydium API v3` без технической JSON-ссылки).
+  Технический URL снимка остаётся в JSON. OHLCV и графики не создаются.
 - История генераций и кулдаун 7–10 хранятся в
   `pool-radar/state/search-pair-state.json`; повтор пары возможен только после
   кулдауна, при нехватке свежих кандидатов — с предупреждением.

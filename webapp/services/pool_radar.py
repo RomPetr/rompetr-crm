@@ -700,7 +700,7 @@ def _format_apr(value: Any) -> str:
     return "н/д" if value is None else f"{_float(value):.2f}%"
 
 
-def build_telegram_text(categories: list[dict[str, Any]], source_url: str) -> str:
+def build_telegram_text(categories: list[dict[str, Any]]) -> str:
     lines: list[str] = []
     for category in categories:
         emoji = RISK_EMOJI.get(category["tier"], "")
@@ -711,7 +711,7 @@ def build_telegram_text(categories: list[dict[str, Any]], source_url: str) -> st
                 f"APR {_format_apr(item['apr_24h_pct'])} — "
                 f"{item['links']['geckoterminal_pool']}"
             )
-    lines.append(f"Источник: Raydium API v3 — {source_url}")
+    lines.append("Источник: Raydium API v3")
     return "\n".join(lines)
 
 
@@ -762,7 +762,7 @@ def _markdown(payload: dict[str, Any]) -> str:
             "",
             "## Источник",
             "",
-            f"- Raydium API v3: {payload['source']['url']}",
+            "- Raydium API v3",
             "",
             "## Предупреждения",
             "",
@@ -915,7 +915,7 @@ def search_pairs(
     source_url = fetch_meta["urls"][0] if fetch_meta.get("urls") else (
         f"{RAYDIUM_API}/pools/info/list?poolType=concentrated"
     )
-    telegram_text = build_telegram_text(categories, source_url)
+    telegram_text = build_telegram_text(categories)
     payload = {
         "schema_version": OUTPUT_SCHEMA,
         "generated_at": _iso(now_utc),
