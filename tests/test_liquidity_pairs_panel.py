@@ -10,15 +10,15 @@ from webapp.models.user import User
 from webapp.services import pool_radar, posts
 from webapp.services.security import hash_password
 
-PAIR_TEXT = """🟢 Низкий риск: SOL/USDC — TVL $20.00M — APR 5.00% — https://www.geckoterminal.com/solana/pools/low-1
-🟢 Низкий риск: SOL/USDT — TVL $19.00M — APR 4.00% — https://www.geckoterminal.com/solana/pools/low-2
-🟢 Низкий риск: SOL/USD1 — TVL $18.00M — APR 3.00% — https://www.geckoterminal.com/solana/pools/low-3
-🟡 Средний риск: M1/USDC — TVL $17.00M — APR 9.00% — https://www.geckoterminal.com/solana/pools/med-1
-🟡 Средний риск: M2/USDC — TVL $16.00M — APR 8.00% — https://www.geckoterminal.com/solana/pools/med-2
-🟡 Средний риск: M3/USDC — TVL $15.00M — APR 7.00% — https://www.geckoterminal.com/solana/pools/med-3
-🔴 Высокий риск: H1/H2 — TVL $14.00M — APR 60.00% — https://www.geckoterminal.com/solana/pools/high-1
-🔴 Высокий риск: H3/H4 — TVL $13.00M — APR 55.00% — https://www.geckoterminal.com/solana/pools/high-2
-🔴 Высокий риск: H5/H6 — TVL $12.00M — APR 50.00% — https://www.geckoterminal.com/solana/pools/high-3
+PAIR_TEXT = """🟢 Низкий риск: SOL/USDC; TVL $20.00M; APR 5.00%; https://www.geckoterminal.com/solana/pools/low-1
+🟢 Низкий риск: SOL/USDT; TVL $19.00M; APR 4.00%; https://www.geckoterminal.com/solana/pools/low-2
+🟢 Низкий риск: SOL/USD1; TVL $18.00M; APR 3.00%; https://www.geckoterminal.com/solana/pools/low-3
+🟡 Средний риск: M1/USDC; TVL $17.00M; APR 9.00%; https://www.geckoterminal.com/solana/pools/med-1
+🟡 Средний риск: M2/USDC; TVL $16.00M; APR 8.00%; https://www.geckoterminal.com/solana/pools/med-2
+🟡 Средний риск: M3/USDC; TVL $15.00M; APR 7.00%; https://www.geckoterminal.com/solana/pools/med-3
+🔴 Высокий риск: H1/H2; TVL $14.00M; APR 60.00%; https://www.geckoterminal.com/solana/pools/high-1
+🔴 Высокий риск: H3/H4; TVL $13.00M; APR 55.00%; https://www.geckoterminal.com/solana/pools/high-2
+🔴 Высокий риск: H5/H6; TVL $12.00M; APR 50.00%; https://www.geckoterminal.com/solana/pools/high-3
 Источник: Raydium API v3"""
 
 

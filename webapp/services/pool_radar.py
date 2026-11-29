@@ -707,8 +707,8 @@ def build_telegram_text(categories: list[dict[str, Any]]) -> str:
         label = RISK_LABELS.get(category["tier"], category["tier"])
         for item in category["items"]:
             lines.append(
-                f"{emoji} {label}: {item['pair']} — TVL {_format_usd(item['tvl_usd'])} — "
-                f"APR {_format_apr(item['apr_24h_pct'])} — "
+                f"{emoji} {label}: {item['pair']}; TVL {_format_usd(item['tvl_usd'])}; "
+                f"APR {_format_apr(item['apr_24h_pct'])}; "
                 f"{item['links']['geckoterminal_pool']}"
             )
     lines.append("Источник: Raydium API v3")

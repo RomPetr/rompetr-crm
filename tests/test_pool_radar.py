@@ -138,6 +138,8 @@ def test_search_pair_writes_json_markdown_and_telegram_text(tmp_path: Path, monk
     assert lines[0].startswith("🟢 Низкий риск:")
     assert lines[3].startswith("🟡 Средний риск:")
     assert lines[6].startswith("🔴 Высокий риск:")
+    assert lines[0].split(": ", 1)[1].count(";") == 3
+    assert "—" not in payload["telegram_text"]
     assert lines[-1] == "Источник: Raydium API v3"
 
     markdown = result.md_path.read_text(encoding="utf-8")
