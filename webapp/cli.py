@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import getpass
 import sys
+from pathlib import Path
 
 from webapp.db import SessionLocal
 from webapp.models.user import User
@@ -89,6 +90,49 @@ def publish_due(args: argparse.Namespace) -> int:
         db.close()
 
 
+def search_pair(args: argparse.Namespace) -> int:
+    from webapp.services.pool_radar import PoolRadarError, search_pairs
+
+    out_root = Path(args.out_root) if args.out_root else None
+    try:
+        result = search_pairs(
+            out_root=out_root,
+            top=args.top,
+            mode=args.mode,
+            dex=args.dex,
+            seed=args.seed,
+            pages=args.pages,
+        )
+    except PoolRadarError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    print(f"OK: поколение {result.payload['generation']}")
+    print(f"JSON: {result.json_path}")
+    print(f"Markdown: {result.md_path}")
+    print(f"Текст для Telegram: {result.text_path}")
+    print()
+    print(result.payload["telegram_text"])
+    warnings = result.payload["meta"]["warnings"]
+    if warnings:
+        print()
+        for warning in warnings:
+            print(f"WARNING: {warning}")
+    return 0
+
+
+def _normalize_argv(argv: list[str] | None) -> list[str]:
+    """Принимает terminal-команду `search pair` наравне с `search-pair`."""
+    if argv is None:
+        argv = sys.argv[1:]
+    normalized = list(argv)
+    if len(normalized) >= 2 and normalized[0].lower() == "search" and normalized[1].lower() in {
+        "pair",
+        "pairs",
+    }:
+        normalized = ["search-pair", *normalized[2:]]
+    return normalized
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="webapp.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -104,7 +148,30 @@ def main(argv: list[str] | None = None) -> int:
     due = sub.add_parser("publish-due", help="опубликовать посты с наступившим scheduled_at")
     due.set_defaults(func=publish_due)
 
-    args = parser.parse_args(argv)
+    search = sub.add_parser(
+        "search-pair",
+        aliases=["search_pair"],
+        help="найти пары ликвидности для панели Pool Radar",
+    )
+    search.add_argument(
+        "--mode",
+        choices=("all", "low_risk", "med_risk", "high_risk"),
+        default="all",
+        help="категория риска; all — три категории по три пары",
+    )
+    search.add_argument(
+        "--dex",
+        choices=("raydium-clmm", "raydium", "all"),
+        default="raydium-clmm",
+        help="фильтр типа пула Raydium",
+    )
+    search.add_argument("--top", type=int, default=3, help="пар в каждой категории (1–10)")
+    search.add_argument("--seed", default=None, help="seed для воспроизводимой выборки")
+    search.add_argument("--pages", type=int, default=None, help="страниц Raydium API (1–8)")
+    search.add_argument("--out-root", default=None, help="корневая папка pool-radar")
+    search.set_defaults(func=search_pair)
+
+    args = parser.parse_args(_normalize_argv(argv))
     return args.func(args)
 
 

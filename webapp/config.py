@@ -50,6 +50,7 @@ class Settings(BaseSettings):
 
     media_root: str = "var/media"
     posts_root: str = "posts"
+    pool_radar_root: str = "pool-radar"
     max_upload_mb: int = 10
 
     rate_limit_login: str = "5/min"
@@ -122,6 +123,11 @@ class Settings(BaseSettings):
     @property
     def posts_path(self) -> Path:
         path = Path(self.posts_root)
+        return path if path.is_absolute() else ROOT / path
+
+    @property
+    def pool_radar_path(self) -> Path:
+        path = Path(self.pool_radar_root)
         return path if path.is_absolute() else ROOT / path
 
 
