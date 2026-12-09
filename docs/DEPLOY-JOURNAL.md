@@ -1056,6 +1056,21 @@ $//'`.
 - Временные файлы с секретами (`var/throne-443.txt`, `var/throne-8443.txt`)
   удалены.
 
+### 2026-12-09 — nginx: убраны дубли security-заголовков
+
+- На HTTPS-ответах дублировались и конфликтовали заголовки: приложение отдавало
+  `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, HSTS с
+  `includeSubDomains`, а nginx добавлял `SAMEORIGIN`,
+  `strict-origin-when-cross-origin` и HSTS без `includeSubDomains`.
+- nginx сделан единственным владельцем четырёх заголовков: значения приведены
+  к строгим (`X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, HSTS
+  `max-age=31536000; includeSubDomains`), копии от FastAPI скрыты через
+  `proxy_hide_header`. CSP и `Permissions-Policy` остаются за приложением.
+- Бэкап: `/etc/nginx/sites-available/rompetr.bak-20261209-headers`;
+  `nginx -t` — OK, выполнен `systemctl reload nginx`.
+- Проверка: на `/login` и `/static/css/app.css` каждый из четырёх заголовков
+  ровно один раз, значения совпадают с приложением.
+
 ---
 
 ## 3. Открытые вопросы
