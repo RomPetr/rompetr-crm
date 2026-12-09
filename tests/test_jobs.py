@@ -98,14 +98,14 @@ def test_generate_image_job(monkeypatch):
     try:
         post = make_draft(db, "Image job")
         job = jobs.enqueue(
-            db, "generate_image", post, created_by=0, payload={"model": "gpt-image-1-mini"}
+            db, "generate_image", post, created_by=0, payload={"model": "black-forest-labs/flux-3-image-klein"}
         )
         db.commit()
         process(db, job)
         db.refresh(job)
         assert job.status == "succeeded"
         assert job.payload["result"]["asset_id"] == 99
-        assert seen["model"] == "gpt-image-1-mini"
+        assert seen["model"] == "black-forest-labs/flux-3-image-klein"
     finally:
         db.close()
 
@@ -277,7 +277,7 @@ def test_compose_news_job(monkeypatch):
         db.commit()
         post = make_draft(db, "Compose target")
         job = jobs.enqueue(
-            db, "compose_news", post, created_by=0, payload={"model": "gpt-image-1-mini"}
+            db, "compose_news", post, created_by=0, payload={"model": "black-forest-labs/flux-3-image-klein"}
         )
         assert job.max_attempts == 1
         db.commit()

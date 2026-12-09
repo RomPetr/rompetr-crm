@@ -61,7 +61,7 @@ class Settings(BaseSettings):
     proxyapi_key_secondary: SecretStr = SecretStr("")
     proxyapi_base_url: str = "https://api.proxyapi.ru"
     image_model: str = "black-forest-labs/flux.2-pro"
-    image_fallback_model: str = "gpt-image-1-mini"
+    image_fallback_model: str = "black-forest-labs/flux-3-image-klein"
 
     vk_access_token: SecretStr = SecretStr("")
     vk_group_id: str = ""

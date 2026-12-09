@@ -338,7 +338,7 @@ def test_job_wait_panel(client):
     assert "10–60 секунд" in page.text
     assert 'name="model"' in page.text
     assert "black-forest-labs/flux.2-pro" in page.text
-    assert "gpt-image-1-mini" in page.text
+    assert "black-forest-labs/flux-3-image-klein" in page.text
     assert "Запустить" in page.text
     status_match = re.search(r'data-post-id="(\d+)" data-job-id="(\d+)"', page.text)
     assert status_match
@@ -447,7 +447,7 @@ def test_compose_news_button_admin_only(client):
 
     queued = client.post(
         f"/drafts/{post_id}/generate-news",
-        data={"csrf_token": token, "model": "gpt-image-1-mini"},
+        data={"csrf_token": token, "model": "black-forest-labs/flux-3-image-klein"},
         follow_redirects=False,
     )
     assert queued.status_code == 303
@@ -457,7 +457,7 @@ def test_compose_news_button_admin_only(client):
     guest_token = csrf(client)
     denied = client.post(
         f"/drafts/{post_id}/generate-news",
-        data={"csrf_token": guest_token, "model": "gpt-image-1-mini"},
+        data={"csrf_token": guest_token, "model": "black-forest-labs/flux-3-image-klein"},
         follow_redirects=False,
     )
     assert denied.status_code in {403, 404}

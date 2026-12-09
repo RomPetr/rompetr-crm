@@ -30,7 +30,7 @@
 
 - Файл: `.claude/agents/pixly.md`
 - Инструменты: `Read, Grep, Glob, Bash, Write, Edit`.
-- Генерирует одну PNG через `black-forest-labs/flux.2-pro` (ProxyAPI, `https://api.proxyapi.ru/v1/images/generations`); резервный режим — `gpt-image-1-mini`.
+- Генерирует одну PNG через `black-forest-labs/flux.2-pro` (ProxyAPI, `https://api.proxyapi.ru/v1/images/generations`); резервный режим — `black-forest-labs/flux-3-image-klein`.
 - В промптах можно изображать значок и тикер криптовалюты, о которой новость (BTC, ETH, XRP, SOL, KAVA и другие из каталога `.claude/pixly-coin-icons.json`), и отдельные цифры по теме. Запрещены длинный текст, заголовки, логотипы некриптовалютных брендов, реальные люди и обещания прибыли.
 - Пишет **только** внутри `C:\Users\rp\course\content\posts\` и вложенных папок.
 - Не меняет JSON и не публикует в соцсети.

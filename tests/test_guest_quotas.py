@@ -70,13 +70,13 @@ def test_guest_has_one_search_and_two_images(client):
 
     first_news = client.post(
         f"/drafts/{post_id}/generate-news",
-        data={"csrf_token": token, "model": "gpt-image-1-mini"},
+        data={"csrf_token": token, "model": "black-forest-labs/flux-3-image-klein"},
         follow_redirects=False,
     )
     assert first_news.status_code == 303
     second_news = client.post(
         f"/drafts/{post_id}/generate-news",
-        data={"csrf_token": token, "model": "gpt-image-1-mini"},
+        data={"csrf_token": token, "model": "black-forest-labs/flux-3-image-klein"},
         follow_redirects=False,
     )
     assert second_news.status_code == 400
@@ -85,7 +85,7 @@ def test_guest_has_one_search_and_two_images(client):
     for _ in range(2):
         image = client.post(
             f"/drafts/{post_id}/generate-image",
-            data={"csrf_token": token, "model": "gpt-image-1-mini"},
+            data={"csrf_token": token, "model": "black-forest-labs/flux-3-image-klein"},
             follow_redirects=False,
         )
         assert image.status_code == 303
@@ -100,7 +100,7 @@ def test_guest_has_one_search_and_two_images(client):
 
     third_image = client.post(
         f"/drafts/{post_id}/generate-image",
-        data={"csrf_token": token, "model": "gpt-image-1-mini"},
+        data={"csrf_token": token, "model": "black-forest-labs/flux-3-image-klein"},
         follow_redirects=False,
     )
     assert third_image.status_code == 400

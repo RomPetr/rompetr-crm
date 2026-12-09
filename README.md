@@ -36,7 +36,7 @@ Pixly, команда `/publish`. Теперь тот же пайплайн до
 | Тексты для пяти площадок пишутся отдельно | Один JSON, разные тексты под лимиты Telegram, VK, Instagram, X и TikTok |
 | Легко нарушить лимиты и правила площадок | Валидатор и Checker проверяют длину, язык X, ссылку на источник, секреты и обещания доходности |
 | Английский источник нужно переводить | «AI-перевод» переводит только включённые поля на русский, X оставляет английским |
-| Картинку приходится искать или рисовать | Pixly генерирует PNG по `image_prompt` через ProxyAPI: Flux.2 Pro или GPT Image 1 mini |
+| Картинку приходится искать или рисовать | Pixly генерирует PNG по `image_prompt` через ProxyAPI: Flux.2 Pro или Flux-3-image-klein |
 | Публикация в VK и Telegram — ручная рутина | VK `wall.post` с фото на стене и Telegram `sendPhoto` публикуются из интерфейса с идемпотентностью |
 | X нельзя автоматизировать | Ручная очередь `manual_pending`, intent-ссылка и локальный Chrome-композер с картинкой |
 | Нужно опубликовать текст на площадке вне списка | На опубликованном посте тексты площадок остаются редактируемыми; кнопка «Скопировать» кладёт текст в буфер |
@@ -104,7 +104,7 @@ FastAPI + Jinja2 + собственный CSS/JS
 worker
   ├─ ai_check / compose_news → Claude Code CLI → DeepSeek API
   │                          └─ опционально gost 127.0.0.1:3128 → второй IP
-  ├─ generate_image (ProxyAPI: Flux.2 Pro / GPT Image 1 mini)
+  ├─ generate_image (ProxyAPI: Flux.2 Pro / Flux-3-image-klein)
   └─ publish_vk / publish_telegram
         │
         ▼
@@ -112,7 +112,7 @@ PostgreSQL + var/media + var/jobs
 ```
 
 **Стек:** Python 3.11+, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2, PostgreSQL,
-Jinja2, собственный CSS/JS, Argon2id, Claude Code CLI, ProxyAPI (Flux / GPT Image).
+Jinja2, собственный CSS/JS, Argon2id, Claude Code CLI, ProxyAPI (Flux.2 Pro / Flux-3-image-klein).
 
 **Граница безопасности:** Claude Code читает и правит JSON, но не публикует. Публикацию
 выполняет детерминированный Python-код после действия пользователя или админа.
@@ -168,6 +168,16 @@ CRM **уже развёрнута** и работает на VPS. Деплой �
 Проверено: `/healthz` и `/login` отвечают, вход админом и `/admin` работают,
 AI-проверка и генерация новости завершаются, публикации VK/Telegram и ручная
 очередь X доступны.
+
+### VK: ключ сообщества
+
+Публикация текста идёт ключом сообщества (`VK_ACCESS_TOKEN`, права `wall`,
+`manage`, `photos`, `messages`). 05.12.2026 VK перестал принимать прежний ключ
+с `error 5: User authorization failed`; 08.12.2026 ключ перевыпущен в
+настройках сообщества и заменён в `/etc/rompetr-crm/app.env`. Если ошибка
+повторится — создать новый ключ в «Управление → Работа с API → Ключи доступа»,
+обновить `VK_ACCESS_TOKEN`, затем перезапустить `rompetr-web` и
+`rompetr-worker`.
 
 ### VK ID: фото на стене сообщества
 
@@ -310,7 +320,7 @@ UFW и fail2ban. Действующий адрес — **https://rompetr.autos**
 - **База:** миграции Alembic применены локально и на VPS.
 - **Проверенные сценарии:** регистрация и вход, черновики, модерация,
   AI-перевод и «Сгенерировать новость», защита от повторного источника,
-  ProxyAPI (Flux.2 Pro / GPT Image 1 mini), публикация VK и Telegram, ручная
+  ProxyAPI (Flux.2 Pro / Flux-3-image-klein), публикация VK и Telegram, ручная
   очередь X, копирование текста опубликованного поста, гостевые лимиты и
   управление их остатком из админки.
 - **AI на VPS:** Claude Code CLI + API DeepSeek (`deepseek-flash`), отдельный

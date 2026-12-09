@@ -11,7 +11,7 @@ from webapp.config import get_settings
 from webapp.models.content import Asset, Post
 from webapp.services import media
 
-IMAGE_MODELS = ("black-forest-labs/flux.2-pro", "gpt-image-1-mini")
+IMAGE_MODELS = ("black-forest-labs/flux.2-pro", "black-forest-labs/flux-3-image-klein")
 
 
 def _request(url: str, payload: dict, key: str) -> bytes:
@@ -35,14 +35,14 @@ def _request(url: str, payload: dict, key: str) -> bytes:
 def _attempt(model: str) -> tuple[str, dict]:
     settings = get_settings()
     base = settings.proxyapi_base_url.rstrip("/")
-    if model == "gpt-image-1-mini":
+    if model == "black-forest-labs/flux-3-image-klein":
         return (
-            f"{base}/openai/v1/images/generations",
+            f"{base}/v1/images/generations",
             {
-                "model": "gpt-image-1-mini",
+                "model": model,
                 "prompt": "",
-                "size": "1024x1024",
-                "quality": "medium",
+                "resolution": "1K",
+                "aspect_ratio": "1:1",
                 "output_format": "png",
             },
         )

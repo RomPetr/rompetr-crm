@@ -41,7 +41,7 @@ python -I "C:\Users\rp\.cache\pixly_flux.py" "<абсолютный путь к 
 5. Сохраняет файл рядом с JSON: `<base>-image-1.png`.
 6. Проверяет PNG-сигнатуру, размер и разрешение.
 
-Резервный режим (если flux недоступен) — `python -I "C:\Users\rp\.cache\pixly_gen.py" "<json>"` с моделью `gpt-image-1-mini`.
+Резервный режим (если flux недоступен) — `python -I "C:\Users\rp\.cache\pixly_gen.py" "<json>"` с моделью `black-forest-labs/flux-3-image-klein`.
 
 ## Промпты и символы
 
@@ -69,7 +69,7 @@ python -I "C:\Users\rp\.cache\pixly_flux.py" "<абсолютный путь к 
 1. Определи тикер монеты новости (BTC, XRP, KAVA, HYPE…).
 2. Найди тикер в `coins` каталога.
 3. Возьми `prompt_shape` и вставь описание в `image_prompt` на английском: например, для XRP — «a coin bearing the XRP mark: a stylized X formed by two crossing strokes».
-4. `icon_url` — статичная ссылка на официальную иконку (cryptologos.cc; для редких монет — CoinGecko). Она нужна для скачивания, проверки или оверлея. Текстовые image-API (flux.2-pro, gpt-image-1-mini) не загружают URL из промпта — они рисуют значок по описанию, поэтому `prompt_shape` обязателен.
+4. `icon_url` — статичная ссылка на официальную иконку (cryptologos.cc; для редких монет — CoinGecko). Она нужна для скачивания, проверки или оверлея. Текстовые image-API (flux.2-pro, flux-3-image-klein) не загружают URL из промпта — они рисуют значок по описанию, поэтому `prompt_shape` обязателен.
 5. Если тикера нет в каталоге: запроси `https://api.coingecko.com/api/v3/coins/{coingecko_id}` и возьми `image.large`; опиши значок словами по иконке.
 6. Промпты по-прежнему на английском; бренды вне крипты и длинный текст не добавляй.
 
