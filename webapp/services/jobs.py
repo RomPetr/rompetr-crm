@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from webapp.models.content import Post
 from webapp.models.system import Job
 
-JOB_TYPES = ("ai_check", "generate_image", "compose_news")
+JOB_TYPES = ("ai_check", "generate_image", "compose_news", "auto_publish")
 
 
 def _key(post: Post, job_type: str, extra: str = "") -> str:
@@ -46,7 +46,7 @@ def enqueue(
     if active is not None:
         return active
 
-    if job_type in {"generate_image", "compose_news"} and idempotency_key is None:
+    if job_type in {"generate_image", "compose_news", "auto_publish"} and idempotency_key is None:
         key = f"{post.public_id}:{job_type}:{uuid.uuid4().hex}"
     else:
         key = idempotency_key or _key(post, job_type)
@@ -72,7 +72,7 @@ def enqueue(
         post_version=post.version,
         payload=payload or {},
         idempotency_key=key,
-        max_attempts=1 if job_type == "compose_news" else 3,
+        max_attempts=1 if job_type in {"compose_news", "auto_publish"} else 3,
         created_by=created_by,
     )
     db.add(job)

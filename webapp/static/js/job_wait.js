@@ -5,6 +5,8 @@ if (panel) {
   const hint = document.getElementById("job-hint");
   const postId = panel.dataset.postId;
   const jobId = panel.dataset.jobId;
+  const jobType = panel.dataset.jobType || "";
+  const hintAfter = jobType === "auto_publish" ? 360 : 90;
 
   function tick() {
     if (!timer) return;
@@ -12,7 +14,7 @@ if (panel) {
       ? 0
       : Math.max(0, Math.floor((Date.now() - started) / 1000));
     timer.textContent = String(seconds);
-    if (hint && seconds > 90) hint.hidden = false;
+    if (hint && seconds > hintAfter) hint.hidden = false;
   }
 
   async function poll() {

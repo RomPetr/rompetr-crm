@@ -6,6 +6,7 @@ import re
 import signal
 import sys
 import threading
+import time
 from datetime import date, datetime, timezone
 from datetime import time as dt_time
 from pathlib import Path
@@ -20,12 +21,16 @@ from webapp.db import SessionLocal
 from webapp.logging import configure_logging
 from webapp.models.content import Post
 from webapp.models.system import Job
+from webapp.models.user import User
 from webapp.schemas.post_document import PostDocument, PostDocumentPartial, validate_document
-from webapp.services import claude_runner, images, jobs
+from webapp.services import audit, auto_publish, claude_runner, images, jobs
 from webapp.services import posts as posts_service
+from webapp.services import publish as publish_service
 
 log = logging.getLogger(__name__)
 PLATFORMS = ("telegram", "instagram", "x", "tiktok", "vk")
+AUTO_CHECK_INTERVAL_SEC = 30.0
+_auto_checked_at = 0.0
 
 
 def document_for(post: Post) -> dict:
@@ -91,11 +96,8 @@ def _apply_document(post: Post, document: PostDocumentPartial) -> None:
     post.version += 1
 
 
-def run_ai_check(db: Session, job: Job) -> dict:
-    post = db.get(Post, job.post_id) if job.post_id else None
-    if post is None:
-        raise RuntimeError("Пост не найден")
-    folder = ROOT / "var" / "jobs" / job.public_id
+def _ai_check_post(db: Session, post: Post, log_id: str) -> dict:
+    folder = ROOT / "var" / "jobs" / log_id
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / "post.json"
     path.write_text(json.dumps(document_for(post), ensure_ascii=False, indent=2), encoding="utf-8")
@@ -107,7 +109,7 @@ def run_ai_check(db: Session, job: Job) -> dict:
     }
     before_image = post.image_prompt if post.image_enabled else ""
 
-    result = claude_runner.run(_check_prompt(path), job.public_id)
+    result = claude_runner.run(_check_prompt(path), log_id)
     if result.timed_out:
         raise RuntimeError(f"Claude Code не уложился в таймаут. Лог: {result.log_path}")
     if result.exit_code != 0:
@@ -160,6 +162,13 @@ def run_ai_check(db: Session, job: Job) -> dict:
         "changes": changes,
         "log": result.log_path,
     }
+
+
+def run_ai_check(db: Session, job: Job) -> dict:
+    post = db.get(Post, job.post_id) if job.post_id else None
+    if post is None:
+        raise RuntimeError("Пост не найден")
+    return _ai_check_post(db, post, job.public_id)
 
 
 def run_generate_image(db: Session, job: Job) -> dict:
@@ -437,6 +446,55 @@ def run_compose_news(db: Session, job: Job) -> dict:
     }
 
 
+def run_auto_publish(db: Session, job: Job) -> dict:
+    post = db.get(Post, job.post_id) if job.post_id else None
+    if post is None:
+        raise RuntimeError("Пост не найден")
+
+    post.platforms_enabled = dict(auto_publish.AUTO_PLATFORMS)
+    post.image_enabled = True
+    db.flush()
+
+    compose_result = run_compose_news(db, job)
+    check_result = _ai_check_post(db, post, f"{job.public_id}-check")
+
+    errors = posts_service.validate_post(post)
+    if errors:
+        raise RuntimeError("Автопубликация: " + "; ".join(errors[:8]))
+
+    admin = db.get(User, 0)
+    if admin is None:
+        raise RuntimeError("Администратор ID 0 не найден")
+    posts_service.approve(db, post, admin)
+    outcomes = publish_service.publish_post(db, post, admin)
+    audit.log_action(
+        db,
+        "post.auto_published",
+        actor_id=admin.id,
+        entity_type="post",
+        entity_id=str(post.id),
+        meta={item.platform: item.status for item in outcomes},
+    )
+    return {
+        "title": post.title,
+        "source_url": post.source_url,
+        "compose": compose_result,
+        "check": check_result,
+        "outcomes": [
+            {
+                "platform": item.platform,
+                "status": item.status,
+                "url": item.url,
+                "error": item.error,
+            }
+            for item in outcomes
+        ],
+        "failures": [
+            item.platform for item in outcomes if item.status in {"failed", "unknown"}
+        ],
+    }
+
+
 def process(db: Session, job: Job) -> None:
     try:
         if job.type == "ai_check":
@@ -445,6 +503,8 @@ def process(db: Session, job: Job) -> None:
             result = run_generate_image(db, job)
         elif job.type == "compose_news":
             result = run_compose_news(db, job)
+        elif job.type == "auto_publish":
+            result = run_auto_publish(db, job)
         else:
             raise RuntimeError(f"Неизвестный тип задачи: {job.type}")
     except Exception as exc:  # noqa: BLE001
@@ -459,10 +519,25 @@ def process(db: Session, job: Job) -> None:
     db.commit()
 
 
+def _auto_tick(db: Session) -> None:
+    global _auto_checked_at
+    now = time.monotonic()
+    if now - _auto_checked_at < AUTO_CHECK_INTERVAL_SEC:
+        return
+    _auto_checked_at = now
+    try:
+        auto_publish.maybe_enqueue_daily(db)
+        db.commit()
+    except Exception:  # noqa: BLE001
+        db.rollback()
+        log.exception("auto publish daily check failed")
+
+
 def run_once(worker_id: str) -> bool:
     db = SessionLocal()
     try:
         jobs.requeue_stale(db)
+        _auto_tick(db)
         job = jobs.claim_next(db, worker_id)
         if job is None:
             db.commit()

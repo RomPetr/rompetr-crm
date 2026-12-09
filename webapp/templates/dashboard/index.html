@@ -11,6 +11,38 @@
   <article class="card"><a class="stat-link" href="/tickets"><h2>{{ ticket_count }}</h2></a><p>Открытых тикетов</p></article>
   <article class="card"><h2>{{ user.id }}</h2><p>Ваш ID</p></article>
 </div>
+{% if user.role == 'admin' %}
+<section class="card note">
+  <h2>Автоматический режим</h2>
+  <p class="muted">
+    Каждый день в <strong>08:00 UTC+8 (Иркутск)</strong>: генерация новости,
+    AI-перевод и проверка лимитов, картинка <strong>Flux-3-image-klein</strong>.
+    VK и Telegram публикуются автоматически, X остаётся в <code>manual_pending</code>.
+  </p>
+  <form method="post" action="/dashboard/auto-publish">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="card-actions">
+      <label class="toggle"><input type="checkbox" name="enabled" value="1" {% if auto_state.enabled %}checked{% endif %}> Автоматический режим</label>
+      <button class="button" type="submit">Сохранить</button>
+      <button class="button secondary" type="submit" formaction="/dashboard/auto-publish/run">Сделать публикацию</button>
+    </div>
+  </form>
+  <p class="muted">
+    {% if auto_state.enabled %}
+      Включён. Следующая автопубликация: <strong>{{ auto_next_run }}</strong>.
+    {% else %}
+      Выключен.
+    {% endif %}
+    {% if auto_state.last_run_date %} · Последний запуск: {{ auto_state.last_run_date }}{% endif %}
+    {% if auto_state.last_post_id %} · <a href="/drafts/{{ auto_state.last_post_id }}">пост #{{ auto_state.last_post_id }}</a>{% endif %}
+  </p>
+  {% if request.query_params.get("ok") == "auto_saved" %}<p class="ok">Настройка сохранена.</p>{% endif %}
+  <p class="muted">
+    «Сделать публикацию» сохраняет состояние галочки и сразу запускает тот же цикл:
+    новость, AI-перевод, картинка, VK и Telegram; X — manual_pending. Может занять несколько минут.
+  </p>
+</section>
+{% endif %}
 <section class="card note">
   <h2>Что дальше</h2>
   <p>Черновики и тикеты доступны по ссылкам выше. Гостевой аккаунт может готовить материалы, публикация — после одобрения администратором.</p>
