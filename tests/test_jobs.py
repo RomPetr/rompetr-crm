@@ -111,7 +111,7 @@ def test_generate_image_job(monkeypatch):
 
 
 def test_ai_check_job_updates_post(monkeypatch):
-    def fake_run(prompt, job_id, timeout_sec=None):
+    def fake_run(prompt, job_id, timeout_sec=None, **kwargs):
         path = ROOT / "var" / "jobs" / job_id / "post.json"
         data = json.loads(path.read_text(encoding="utf-8"))
         data["platforms"]["telegram"]["content"] = (
@@ -147,7 +147,7 @@ def test_ai_check_job_updates_post(monkeypatch):
 
 
 def test_ai_check_rejects_oversized_telegram(monkeypatch):
-    def fake_run(prompt, job_id, timeout_sec=None):
+    def fake_run(prompt, job_id, timeout_sec=None, **kwargs):
         path = ROOT / "var" / "jobs" / job_id / "post.json"
         data = json.loads(path.read_text(encoding="utf-8"))
         data["platforms"]["telegram"]["content"] = (

@@ -7,7 +7,7 @@ from webapp.db import SessionLocal
 from webapp.models.content import Post
 from webapp.models.system import AppSetting
 from webapp.models.user import User
-from webapp.services import auto_publish, jobs
+from webapp.services import auto_publish, claude_runner, jobs
 from webapp.services import publish as publish_service
 from webapp.services.security import hash_password
 
@@ -219,5 +219,106 @@ def test_auto_publish_chains_compose_check_and_publish(client, monkeypatch):
         assert post.status == "published"
         assert result["failures"] == []
         assert {item["platform"] for item in result["outcomes"]} == {"vk", "telegram", "x"}
+    finally:
+        db.close()
+
+
+def test_failure_detail_prefers_structured_errors():
+    result = claude_runner.RunResult(
+        exit_code=1,
+        stdout="",
+        stderr="[claude-code:unrecognized_model] {\"model\":\"deepseek-flash\"}",
+        parsed={
+            "subtype": "error_max_turns",
+            "errors": ["Reached maximum number of turns (40)"],
+        },
+    )
+    assert worker._claude_failure_detail(result) == "Reached maximum number of turns (40)"
+
+
+def test_ai_check_uses_extended_turn_limit(monkeypatch):
+    db = SessionLocal()
+    try:
+        post = auto_publish.create_auto_post(db, 0)
+        post.title = "Test news"
+        post.source_title = "Test news"
+        post.source_url = "https://www.theblock.co/test-news"
+        post.source_publisher = "The Block"
+        post.source_published_at = datetime(2026, 12, 14, tzinfo=timezone.utc)
+        post.image_prompt = "A cinematic 3D illustration of a blockchain network."
+        post.platforms = {
+            "telegram": "Т" * 830 + "\nhttps://www.theblock.co/",
+            "vk": "В" * 700 + "\nhttps://www.theblock.co/",
+            "x": "English text\nhttps://www.theblock.co/",
+        }
+        db.commit()
+
+        captured: dict = {}
+
+        def fake_run(prompt, log_id, **kwargs):
+            captured.update(kwargs)
+            return claude_runner.RunResult(
+                exit_code=0,
+                stdout="",
+                stderr="",
+                parsed={"result": "PASS"},
+            )
+
+        monkeypatch.setattr(worker.claude_runner, "run", fake_run)
+        worker._ai_check_post(db, post, "test-check-turns")
+        db.rollback()
+
+        assert captured["max_turns"] == worker.get_settings().claude_check_max_turns
+        assert captured["max_turns"] >= 40
+    finally:
+        db.close()
+
+
+def test_auto_publish_keeps_composed_draft_when_check_fails(monkeypatch):
+    db = SessionLocal()
+    try:
+        post = auto_publish.create_auto_post(db, 0)
+        job = jobs.enqueue(
+            db,
+            "auto_publish",
+            post,
+            created_by=0,
+            payload={"model": auto_publish.IMAGE_MODEL, "source": "test"},
+            idempotency_key=f"{post.public_id}:auto_publish:test-check-failure",
+        )
+        job.status = "running"
+        job.attempts = 1
+        db.commit()
+
+        def fake_compose(_db, _job):
+            post.title = "Найденная новость"
+            post.source_title = "Found news"
+            post.source_url = "https://www.theblock.co/found-news"
+            post.source_publisher = "The Block"
+            post.platforms = {
+                "telegram": "Т" * 850,
+                "vk": "В" * 700,
+                "x": "English text",
+            }
+            post.version += 1
+            return {"title": post.title}
+
+        def fake_check(_db, _post, _log_id):
+            raise RuntimeError("Reached maximum number of turns (40)")
+
+        monkeypatch.setattr(worker, "run_compose_news", fake_compose)
+        monkeypatch.setattr(worker, "_ai_check_post", fake_check)
+
+        worker.process(db, job)
+
+        saved_post = db.get(Post, post.id)
+        saved_job = db.get(jobs.Job, job.id)
+        assert saved_post is not None
+        assert saved_post.title == "Найденная новость"
+        assert saved_post.source_url == "https://www.theblock.co/found-news"
+        assert saved_post.platforms["telegram"] == "Т" * 850
+        assert saved_job is not None
+        assert saved_job.status == "failed"
+        assert "maximum number of turns" in (saved_job.error or "")
     finally:
         db.close()

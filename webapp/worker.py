@@ -64,6 +64,8 @@ def _check_prompt(path: Path) -> str:
         "оно должно остаться на английском, но проверь его английский и длину. "
         "Не добавляй новых фактов. В каждой площадке последняя строка — ссылка "
         "на главную страницу издания из source.publisher. Не меняй source. "
+        "Bash в этой задаче недоступен — не вызывай его. Не создавай "
+        "вспомогательные файлы: работай только с post.json, длины считай сам. "
         "После перевода обязательно пересчитай длину каждой включённой площадки "
         "вместе со ссылкой: Telegram 800–1024 символа без хэштегов, VK 700–1500, X до 280"
         "(только английский), Instagram 100–200 слов и 5–10 хэштегов, "
@@ -73,6 +75,21 @@ def _check_prompt(path: Path) -> str:
         "Правь JSON только через Edit/Write. В ответе верни короткий вердикт "
         "PASS или NEEDS_FIX и список переводов/правок."
     )
+
+
+def _claude_failure_detail(result) -> str:
+    """Причина сбоя Claude Code: stdout-ошибки важнее постороннего stderr."""
+    parsed = result.parsed or {}
+    detail = str(parsed.get("result") or "").strip()
+    if not detail:
+        errors = parsed.get("errors")
+        if isinstance(errors, list) and errors:
+            detail = "; ".join(str(item) for item in errors)
+    if not detail:
+        detail = (result.stderr or "").strip()
+    if not detail:
+        detail = (result.stdout or "")[-500:]
+    return detail
 
 
 def _apply_document(post: Post, document: PostDocumentPartial) -> None:
@@ -109,16 +126,18 @@ def _ai_check_post(db: Session, post: Post, log_id: str) -> dict:
     }
     before_image = post.image_prompt if post.image_enabled else ""
 
-    result = claude_runner.run(_check_prompt(path), log_id)
+    result = claude_runner.run(
+        _check_prompt(path),
+        log_id,
+        max_turns=get_settings().claude_check_max_turns,
+    )
     if result.timed_out:
         raise RuntimeError(f"Claude Code не уложился в таймаут. Лог: {result.log_path}")
     if result.exit_code != 0:
-        detail = str((result.parsed or {}).get("result") or "").strip()
-        if not detail:
-            detail = (result.stderr or "").strip()
-        if not detail:
-            detail = (result.stdout or "")[-500:]
-        raise RuntimeError(f"Claude Code exit {result.exit_code}: {detail}. Лог: {result.log_path}")
+        raise RuntimeError(
+            f"Claude Code exit {result.exit_code}: "
+            f"{_claude_failure_detail(result)}. Лог: {result.log_path}"
+        )
 
     try:
         document = PostDocumentPartial.model_validate(json.loads(path.read_text(encoding="utf-8")))
@@ -377,11 +396,10 @@ def run_compose_news(db: Session, job: Job) -> dict:
     if result.timed_out:
         raise RuntimeError(f"Генерация новости не уложилась в таймаут. Лог: {result.log_path}")
     if result.exit_code != 0:
-        detail = (
-            str((result.parsed or {}).get("result") or "").strip()
-            or (result.stderr or "").strip()
+        raise RuntimeError(
+            f"Claude Code exit {result.exit_code}: "
+            f"{_claude_failure_detail(result)}. Лог: {result.log_path}"
         )
-        raise RuntimeError(f"Claude Code exit {result.exit_code}: {detail}. Лог: {result.log_path}")
 
     document = _read_compose_document(path)
     source_url = str(document.source.url)
@@ -404,13 +422,9 @@ def run_compose_news(db: Session, job: Job) -> dict:
         _ensure_unique_source(db, source_url)
         errors = _document_errors(document, enabled)
         if errors and fix.exit_code != 0:
-            detail = (
-                str((fix.parsed or {}).get("result") or "").strip()
-                or (fix.stderr or "").strip()
-            )
             raise RuntimeError(
                 f"Не удалось исправить лимиты: Claude Code exit {fix.exit_code}: "
-                f"{detail}. Лог: {fix.log_path}"
+                f"{_claude_failure_detail(fix)}. Лог: {fix.log_path}"
             )
     if errors:
         raise RuntimeError("Новость не прошла проверку: " + "; ".join(errors[:6]))
@@ -456,6 +470,9 @@ def run_auto_publish(db: Session, job: Job) -> dict:
     db.flush()
 
     compose_result = run_compose_news(db, job)
+    # Фиксируем найденную новость и картинку до AI-проверки: если проверка
+    # упадёт, в черновике останется готовый материал, а не пустая заготовка.
+    db.commit()
     check_result = _ai_check_post(db, post, f"{job.public_id}-check")
 
     errors = posts_service.validate_post(post)

@@ -88,6 +88,7 @@ class Settings(BaseSettings):
     claude_timeout_sec: int = 900
     claude_max_concurrency: int = 1
     claude_max_turns: int = 20
+    claude_check_max_turns: int = 40
     claude_max_budget_usd: float = 2.0
     claude_compose_max_turns: int = 30
     claude_compose_budget_usd: float = 6.0
