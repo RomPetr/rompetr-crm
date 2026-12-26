@@ -1234,7 +1234,17 @@ $//'`.
   `nginx 0.0.0.0:80`; `https://rompetr.autos/healthz` через `.69` — 200;
   `http://138.226.222.134/` — 301 на `https://rompetr.autos/`; Reality
   fallback через `.134:443` — 403; `systemctl is-active` всех сервисов —
-  active. `fail2ban` остаётся в failed с 08.12 (нет логфайла sshd jail).
+  active.
+- Удалён неиспользуемый `/etc/nginx/sites-available/rompetr.https.pending`
+  (не был в `sites-enabled`, `nginx -T` его не видел); `nginx -t` — OK.
+- `fail2ban` починен: на Debian 12 нет `/var/log/auth.log` (rsyslog не
+  установлен), при этом `jail.d/defaults-debian.conf` включает `[sshd]` без
+  `backend`, и сервис падал с `Have not found any log file for sshd jail`.
+  Создан `/etc/fail2ban/jail.d/sshd-systemd.local`:
+  `[sshd] enabled = true; backend = systemd`. `fail2ban-client -t` — OK,
+  `fail2ban` — active и enabled; jail `sshd` читает journal
+  (`_SYSTEMD_UNIT=sshd.service + _COMM=sshd`), уже забанены 2 IP,
+  правила `f2b-sshd` в iptables/nft на месте, UFW active.
 
 ---
 

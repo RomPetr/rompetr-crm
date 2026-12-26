@@ -350,6 +350,11 @@ nginx -t && systemctl reload nginx   # одного enable --now недоста�
 ufw allow 22,80,443/tcp && ufw enable
 ```
 
+fail2ban на Debian 12 читает журнал systemd, а не `/var/log/auth.log`:
+`/etc/fail2ban/jail.d/sshd-systemd.local` должен содержать `[sshd]`,
+`enabled = true`, `backend = systemd`, иначе сервис падает с
+`Have not found any log file for sshd jail`.
+
 **Важно:** xray Reality занимает `138.226.222.134:443`. Нельзя поднимать nginx
 на `.134:443` или `0.0.0.0:443`, пока xray не ограничен адресом `.134`; иначе
 nginx не запустится или xray упадёт с `bind: address already in use`. На текущем
@@ -472,6 +477,7 @@ curl -fsS --resolve rompetr.autos:443:85.136.181.69 https://rompetr.autos/health
 | gost не работает / не тот исходящий IP | `systemctl status gost-claude`; `curl -x http://127.0.0.1:3128 https://api.ipify.org` должен вернуть `85.136.181.69` |
 | VPS-кнопка «Открыть X с картинкой» недоступна | на VPS нет GUI и Node; X-композер запускается на Windows-машине с Chrome-профилем |
 | После обновления ошибка о missing column | миграции применить **до** перезапуска web: `alembic upgrade head` |
+| fail2ban failed: `Have not found any log file for sshd jail` | задать `[sshd]` `backend = systemd` в `/etc/fail2ban/jail.d/sshd-systemd.local`, затем `systemctl start fail2ban` |
 | nginx не стартует: `bind() to 0.0.0.0:443 failed` | порт занят xray; xray слушает `138.226.222.134:443`, nginx HTTPS — `85.136.181.69:443` |
 | `nginx -t`: `bind() ... Cannot assign requested address` | `listen` указывает на IP, которого нет на интерфейсе; сверить с `ip -brief addr show ens18` |
 | `https://rompetr.autos` попадает в xray / TLS alert | DNS указывает не на тот IP; A-запись `rompetr.autos` всегда должна указывать на `85.136.181.69` |
