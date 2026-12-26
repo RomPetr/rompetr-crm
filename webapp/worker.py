@@ -449,6 +449,9 @@ def run_compose_news(db: Session, job: Job) -> dict:
     post.platforms_enabled = enabled
     post.version += 1
     db.flush()
+    # Сохраняем найденную новость до генерации картинки: если ProxyAPI
+    # недоступен, текст и source остаются в черновике, а не откатываются.
+    db.commit()
 
     asset = images.generate(db, post, job.created_by, (job.payload or {}).get("model"))
     return {

@@ -60,6 +60,7 @@ class Settings(BaseSettings):
     proxyapi_key: SecretStr = SecretStr("")
     proxyapi_key_secondary: SecretStr = SecretStr("")
     proxyapi_base_url: str = "https://api.proxyapi.ru"
+    proxyapi_http_proxy: str = ""
     image_model: str = "black-forest-labs/flux.2-pro"
     image_fallback_model: str = "black-forest-labs/flux-3-image-klein"
 
@@ -71,6 +72,7 @@ class Settings(BaseSettings):
     vk_oauth_file: str = "var/secrets/vk_oauth.json"
     vk_redirect_uri: str = ""
     vk_oauth_scope: str = "photos"
+    vk_http_proxy: str = ""
 
     telegram_bot_token: SecretStr = SecretStr("")
     telegram_chat_id: str = ""

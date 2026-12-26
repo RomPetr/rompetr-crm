@@ -22,6 +22,7 @@ def settings(tmp_path, monkeypatch):
         vk_service_key=SecretStr("service-key"),
         vk_redirect_uri="https://rompetr.autos/admin/vk/callback",
         vk_oauth_scope="photos",
+        vk_http_proxy="http://127.0.0.1:3128",
         app_base_url="https://rompetr.autos",
         app_secret_key=SecretStr("test-signing-key"),
         cookie_secure=False,
@@ -226,6 +227,28 @@ def test_publish_error_27_falls_back_to_text(settings, monkeypatch):
     assert result.ok
     assert result.warning and "27" in result.warning
     assert "attachments" not in captured
+
+
+def test_api_and_token_requests_use_configured_proxy(settings, monkeypatch):
+    captured: list[str] = []
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return b'{"response": {"post_id": 1}}'
+
+    def fake_urlopen(request, *, timeout, proxy=""):
+        captured.append(proxy)
+        return FakeResponse()
+
+    monkeypatch.setattr("webapp.services.net.urlopen", fake_urlopen)
+    vk._api("wall.post", "token", {"owner_id": "-1", "message": "x"})
+    assert captured == ["http://127.0.0.1:3128"]
 
 
 def test_token_status_does_not_expose_tokens(settings):

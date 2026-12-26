@@ -109,7 +109,9 @@ worker
   ├─ ai_check / compose_news → Claude Code CLI → DeepSeek API
   │                          └─ опционально gost 127.0.0.1:3128 → второй IP
   ├─ generate_image (ProxyAPI: Flux.2 Pro / Flux-3-image-klein)
+  │                          └─ опционально PROXYAPI_HTTP_PROXY (gost)
   └─ publish_vk / publish_telegram
+                             └─ опционально VK_HTTP_PROXY (gost) для VK ID и VK API
         │
         ▼
 PostgreSQL + var/media + var/jobs
@@ -166,7 +168,7 @@ CRM **уже развёрнута** и работает на VPS. Деплой �
 | nginx | reverse proxy на `127.0.0.1:8000`; HTTP → HTTPS redirect; HTTPS — на `.69` |
 | VPN | xray Reality на `62.171.228.41:443`, клиенты не меняются |
 | AI | Claude Code CLI + Anthropic-совместимый API DeepSeek |
-| Второй IP | `85.136.181.69`: HTTPS для сайта и опционально `gost` для Claude Code |
+| Второй IP | `85.136.181.69`: HTTPS для сайта и `gost` для Claude Code, ProxyAPI и VK ID |
 | Firewall | UFW: 22, 80, 443; fail2ban |
 
 Проверено: `/healthz` и `/login` отвечают, вход админом и `/admin` работают,
@@ -193,9 +195,12 @@ AI-проверка и генерация новости завершаются,
 2. Включить расширенный доступ `photos`.
 3. Заполнить `VK_CLIENT_ID`, `VK_SERVICE_KEY`, `VK_SECRET_KEY` и
    `VK_REDIRECT_URI` в окружении приложения.
-4. Войти админом, открыть `/admin/vk` и нажать «Подключить VK ID»; войти под
-   владельцем сообщества и разрешить фотографии.
-5. Токены сохраняются на сервере в `var/secrets/vk_oauth.json` (права `600`,
+4. Если основной IP сервера VK ID не принимает (`request ip is invalid`,
+   `invalid IP`), задать `VK_HTTP_PROXY=http://127.0.0.1:3128` (gost выходит с
+   `85.136.181.69`). Для ProxyAPI аналогично есть `PROXYAPI_HTTP_PROXY`.
+5. Войти админом, открыть `/admin/vk` и нажать «Переподключить VK ID»; войти
+   под владельцем сообщества и разрешить фотографии.
+6. Токены сохраняются на сервере в `var/secrets/vk_oauth.json` (права `600`,
    владелец `cpapp`); access token обновляется автоматически по refresh token.
 
 Если пользовательский токен не подключён, публикация не блокируется: текст
@@ -319,7 +324,7 @@ UFW и fail2ban. Действующий адрес — **https://rompetr.autos**
 `COOKIE_SECURE=true`. Xray Reality остаётся на `.41:443`, VPN-клиенты не меняются.
 Вход админом, `/admin`, модерация, гостевые квоты и AI-задачи проверены.
 
-- **Тесты:** 61 автотест (`pytest`) и `ruff` — зелёные.
+- **Тесты:** 104 автотеста (`pytest`) и `ruff` — зелёные.
 - **CI:** GitHub Actions — `ruff`, `pytest` и `git_guard` на каждый push и PR.
 - **База:** миграции Alembic применены локально и на VPS.
 - **Проверенные сценарии:** регистрация и вход, черновики, модерация,

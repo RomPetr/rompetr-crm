@@ -465,3 +465,42 @@ def test_compose_news_skips_disabled_platforms(monkeypatch):
         assert post.platforms["telegram"].startswith("Т")
     finally:
         db.close()
+
+
+def test_compose_news_keeps_text_when_image_fails(monkeypatch):
+    """Сбой генерации картинки не откатывает найденную новость в черновике."""
+
+    def fake_run(prompt, job_id, timeout_sec=None, allowed_tools=None, **kwargs):
+        path = ROOT / "var" / "jobs" / job_id / "post.json"
+        data = compose_data("https://www.theblock.co/news/image-timeout")
+        path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        return SimpleNamespace(
+            exit_code=0, stdout="", stderr="", parsed={"result": "PASS"},
+            timed_out=False, log_path=None,
+        )
+
+    def fail_generate(db, post, user_id, model=None):
+        raise RuntimeError("black-forest-labs/flux.2-pro: timed out")
+
+    monkeypatch.setattr("webapp.worker.claude_runner.run", fake_run)
+    monkeypatch.setattr("webapp.services.images.generate", fail_generate)
+
+    db = SessionLocal()
+    try:
+        post = make_draft(db, "Compose image timeout")
+        job = jobs.enqueue(db, "compose_news", post, created_by=0)
+        job.status = "running"
+        job.attempts = 1
+        job.max_attempts = 1
+        db.commit()
+        process(db, job)
+        db.expire_all()
+        saved_job = db.get(type(job), job.id)
+        saved_post = db.get(type(post), post.id)
+        assert saved_job is not None and saved_job.status == "failed"
+        assert "timed out" in (saved_job.error or "")
+        assert saved_post is not None
+        assert saved_post.source_url == "https://www.theblock.co/news/image-timeout"
+        assert saved_post.platforms["telegram"].startswith("Т")
+    finally:
+        db.close()

@@ -20,6 +20,7 @@ from pathlib import Path
 from threading import Lock
 
 from webapp.config import ROOT, get_settings
+from webapp.services import net
 
 log = logging.getLogger(__name__)
 
@@ -53,6 +54,10 @@ class PublishResult:
 def _oauth_path() -> Path:
     path = Path(get_settings().vk_oauth_file)
     return path if path.is_absolute() else ROOT / path
+
+
+def _http_proxy() -> str:
+    return get_settings().vk_http_proxy
 
 
 def redirect_uri() -> str:
@@ -235,7 +240,7 @@ def _token_request(payload: dict) -> dict:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with net.urlopen(request, timeout=30, proxy=_http_proxy()) as response:
             data = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         try:
@@ -395,7 +400,7 @@ def _api(method: str, token: str, fields: dict) -> dict:
         headers={"Content-Type": "application/x-www-form-urlencoded"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with net.urlopen(request, timeout=30, proxy=_http_proxy()) as response:
             result = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         try:
@@ -444,7 +449,7 @@ def _upload_photo(upload_url: str, image_path: Path) -> dict:
         upload_url, data=body, headers={"Content-Type": content_type}, method="POST"
     )
     try:
-        with urllib.request.urlopen(request, timeout=120) as response:
+        with net.urlopen(request, timeout=120, proxy=_http_proxy()) as response:
             data = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         try:

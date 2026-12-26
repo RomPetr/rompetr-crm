@@ -9,25 +9,25 @@ from sqlalchemy.orm import Session
 
 from webapp.config import get_settings
 from webapp.models.content import Asset, Post
-from webapp.services import media
+from webapp.services import media, net
 
 IMAGE_MODELS = ("black-forest-labs/flux.2-pro", "black-forest-labs/flux-3-image-klein")
 
 
-def _request(url: str, payload: dict, key: str) -> bytes:
+def _request(url: str, payload: dict, key: str, proxy: str = "") -> bytes:
     request = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=300) as response:
+    with net.urlopen(request, timeout=300, proxy=proxy) as response:
         data = json.loads(response.read())
     item = data.get("data", [{}])[0]
     if item.get("b64_json"):
         return base64.b64decode(item["b64_json"])
     if item.get("url"):
-        with urllib.request.urlopen(item["url"], timeout=120) as response:
+        with net.urlopen(item["url"], timeout=120, proxy=proxy) as response:
             return response.read()
     raise RuntimeError("API изображений не вернул данные")
 
@@ -71,21 +71,21 @@ def generate(db: Session, post: Post, user_id: int | None, model: str | None = N
         chosen = IMAGE_MODELS[0]
     order = [chosen] + [name for name in IMAGE_MODELS if name != chosen]
 
-    last_error = "unknown"
+    errors: list[str] = []
     for name in order:
         url, payload = _attempt(name)
         payload["prompt"] = prompt
         try:
-            raw = _request(url, payload, key)
+            raw = _request(url, payload, key, proxy=settings.proxyapi_http_proxy)
         except urllib.error.HTTPError as exc:
-            last_error = f"{name}: HTTP {exc.code}: " + exc.read().decode("utf-8", "replace")[:300]
+            errors.append(f"{name}: HTTP {exc.code}: " + exc.read().decode("utf-8", "replace")[:300])
             continue
         except Exception as exc:  # network
-            last_error = f"{name}: {exc}"
+            errors.append(f"{name}: {exc}")
             continue
         if not raw.startswith(b"\x89PNG\r\n\x1a\n"):
-            last_error = f"{name}: ответ не является PNG"
+            errors.append(f"{name}: ответ не является PNG")
             continue
         return media.save_bytes(db, post, raw, user_id)
 
-    raise RuntimeError(last_error)
+    raise RuntimeError("; ".join(errors) if errors else "unknown")

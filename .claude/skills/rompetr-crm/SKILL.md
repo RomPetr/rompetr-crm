@@ -117,7 +117,7 @@ git status --short
 - Не коммитить `posts/`, `var/`, `.env`, `*.png`, `.mcp-servers/`.
 - Репозиторий публичный: любой секрет в истории считается скомпрометированным.
 
-Текущий baseline — **61 тест**; при добавлении тестов обновить README и этот
+Текущий baseline — **104 теста**; при добавлении тестов обновить README и этот
 скилл.
 
 ## 6. README и документация
@@ -461,6 +461,8 @@ curl -fsS --resolve rompetr.autos:443:85.136.181.69 https://rompetr.autos/health
 | `Not logged in`, `401`, `authentication_error` | проверить `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL` и что `CLAUDE_CODE_OAUTH_TOKEN` пуст; открыть новый процесс worker |
 | `claude` не найден у `cpworker` | установить `/usr/local/bin/claude`, задать `HOME` и `CLAUDE_CONFIG_DIR=/var/lib/rompetr/claude` |
 | `unrecognized_model` | это предупреждение stderr; смотреть JSON-результат CLI |
+| ProxyAPI `Connection timed out` с VPS | IP `.41` не принимается; задать `PROXYAPI_HTTP_PROXY=http://127.0.0.1:3128` (gost → `.69`) |
+| VK ID `invalid IP` / `request ip is invalid` | тот же запрет для `.41`; задать `VK_HTTP_PROXY=http://127.0.0.1:3128`, затем «Переподключить VK ID» |
 | gost не работает / не тот исходящий IP | `systemctl status gost-claude`; `curl -x http://127.0.0.1:3128 https://api.ipify.org` должен вернуть `85.136.181.69` |
 | VPS-кнопка «Открыть X с картинкой» недоступна | на VPS нет GUI и Node; X-композер запускается на Windows-машине с Chrome-профилем |
 | После обновления ошибка о missing column | миграции применить **до** перезапуска web: `alembic upgrade head` |
