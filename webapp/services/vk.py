@@ -479,28 +479,38 @@ def upload_wall_photo(image_path: Path | str) -> str:
         raise VKError(warning or "VK ID не подключён")
     group = _group_id()
 
-    server_data = _api("photos.getWallUploadServer", token, {"group_id": group})
-    upload_url = str(server_data.get("upload_url") or "")
-    if not upload_url:
-        raise VKError("VK не вернул upload_url")
+    last_error: VKError | None = None
+    for attempt in (1, 2):
+        try:
+            server_data = _api("photos.getWallUploadServer", token, {"group_id": group})
+            upload_url = str(server_data.get("upload_url") or "")
+            if not upload_url:
+                raise VKError("VK не вернул upload_url")
 
-    uploaded = _upload_photo(upload_url, path)
-    saved = _api(
-        "photos.saveWallPhoto",
-        token,
-        {
-            "group_id": group,
-            "server": uploaded["server"],
-            "photo": uploaded["photo"],
-            "hash": uploaded["hash"],
-        },
-    )
-    items = saved if isinstance(saved, list) else [saved]
-    if not items or not isinstance(items[0], dict) or not items[0].get("id"):
-        raise VKError("VK не вернул сохранённое фото")
-    item = items[0]
-    owner_id = item.get("owner_id") or ("-" + group)
-    return f"photo{owner_id}_{item['id']}"
+            uploaded = _upload_photo(upload_url, path)
+            saved = _api(
+                "photos.saveWallPhoto",
+                token,
+                {
+                    "group_id": group,
+                    "server": uploaded["server"],
+                    "photo": uploaded["photo"],
+                    "hash": uploaded["hash"],
+                },
+            )
+            items = saved if isinstance(saved, list) else [saved]
+            if not items or not isinstance(items[0], dict) or not items[0].get("id"):
+                raise VKError("VK не вернул сохранённое фото")
+            item = items[0]
+            owner_id = item.get("owner_id") or ("-" + group)
+            return f"photo{owner_id}_{item['id']}"
+        except VKError as exc:
+            last_error = exc
+            if attempt == 1 and "не вернул photo" in str(exc):
+                log.warning("vk upload returned empty photo, retrying")
+                continue
+            raise
+    raise last_error
 
 
 def publish(text: str, image_path: Path | str | None = None) -> PublishResult:

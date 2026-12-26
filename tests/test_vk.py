@@ -186,6 +186,31 @@ def test_upload_wall_photo_builds_attachment(settings, monkeypatch, tmp_path):
     }
 
 
+def test_upload_wall_photo_retries_empty_photo(settings, monkeypatch, tmp_path):
+    image = tmp_path / "post.png"
+    image.write_bytes(b"\x89PNG\r\n\x1a\nfake")
+    monkeypatch.setattr("webapp.services.vk.user_access_token", lambda: ("user-token", None))
+    uploads = []
+
+    def fake_api(method, token, fields):
+        if method == "photos.getWallUploadServer":
+            return {"upload_url": "https://upload.vk.test/photo"}
+        if method == "photos.saveWallPhoto":
+            return [{"id": 55, "owner_id": -243080370}]
+        raise AssertionError(method)
+
+    def fake_upload(url, path):
+        uploads.append(url)
+        if len(uploads) == 1:
+            raise vk.VKError("VK upload не вернул photo")
+        return {"server": "10", "photo": '[{"photo":"x"}]', "hash": "abc"}
+
+    monkeypatch.setattr("webapp.services.vk._api", fake_api)
+    monkeypatch.setattr("webapp.services.vk._upload_photo", fake_upload)
+    assert vk.upload_wall_photo(image) == "photo-243080370_55"
+    assert len(uploads) == 2
+
+
 def test_publish_attaches_photo(settings, monkeypatch, tmp_path):
     image = tmp_path / "post.png"
     image.write_bytes(b"\x89PNG\r\n\x1a\nfake")

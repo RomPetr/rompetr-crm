@@ -1192,11 +1192,22 @@ $//'`.
   `Фото не прикреплено: VK ID не подключён`.
 - Причина VK без фото: `_write_tokens` ставил каталогу `700` и файлу `600`
   от `cpapp`, а worker работает под `cpworker` и не мог прочитать токен.
-  Фикс: каталог `2770`, файл `660` (`cpapp:cpmedia`), тест
-  `test_token_file_is_readable_by_worker_group`; на VPS права
+  Фикс (коммит `3cf7139`): каталог `2770`, файл `660` (`cpapp:cpmedia`),
+  тест `test_token_file_is_readable_by_worker_group`; на VPS права
   `var/secrets` и `vk_oauth.json` исправлены, сервисы перезапущены.
-  Картинка к VK-посту 95 прикреплена через `wall.edit` (фото загружено
-  пользовательским токеном), публикация в CRM обновлена без ошибки.
+- Исправить пост 95 через VK API не удалось: `wall.edit`/`wall.delete`
+  ключом сообщества — `error 27`/`VK 5`, пользовательский токен имеет только
+  scope `photos vkid.personal_info` (`wall.edit` — `error 15`), service
+  token — `VK 28`. Поэтому фото загружено пользовательским токеном
+  (`photos.getWallUploadServer` → upload → `photos.saveWallPhoto`), новая
+  запись опубликована ключом сообщества с `attachments`: пост 96
+  <https://vk.com/wall-243080370_96>; вложения проверены `wall.getById`
+  через service token (`photo`, id 457239112). Публикация в CRM переведена
+  на пост 96, `last_error` очищен. Старый текстовый пост 95 остался на стене
+  — удалить его нужно вручную в VK (API-токенами нельзя).
+- В `upload_wall_photo` добавлен один повтор при пустом `photo` от upload
+  server (наблюдалось разово); тест `test_upload_wall_photo_retries_empty_photo`.
+  Проверки: `ruff`, 106 pytest.
 
 ---
 

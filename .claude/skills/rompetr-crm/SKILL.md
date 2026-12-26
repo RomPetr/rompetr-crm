@@ -117,7 +117,7 @@ git status --short
 - Не коммитить `posts/`, `var/`, `.env`, `*.png`, `.mcp-servers/`.
 - Репозиторий публичный: любой секрет в истории считается скомпрометированным.
 
-Текущий baseline — **105 тестов**; при добавлении тестов обновить README и этот
+Текущий baseline — **106 тестов**; при добавлении тестов обновить README и этот
 скилл.
 
 ## 6. README и документация
@@ -464,6 +464,7 @@ curl -fsS --resolve rompetr.autos:443:85.136.181.69 https://rompetr.autos/health
 | ProxyAPI `Connection timed out` с VPS | IP `.41` не принимается; задать `PROXYAPI_HTTP_PROXY=http://127.0.0.1:3128` (gost → `.69`) |
 | VK ID `invalid IP` / `request ip is invalid` | тот же запрет для `.41`; задать `VK_HTTP_PROXY=http://127.0.0.1:3128`, затем «Переподключить VK ID» |
 | VK: `Фото не прикреплено: VK ID не подключён` при живом токене | worker (`cpworker`) не читает `var/secrets/vk_oauth.json`: каталог `2770`, файл `660`, группа `cpmedia` |
+| VK-пост вышел без фото, нужно добавить картинку | `wall.edit`/`wall.delete` групповым токеном недоступны (error 27/VK 5), user-токен без `wall` (error 15); фото грузится user-токеном, пост публикуется заново ключом сообщества с `attachments`, старый удаляется вручную в VK |
 | gost не работает / не тот исходящий IP | `systemctl status gost-claude`; `curl -x http://127.0.0.1:3128 https://api.ipify.org` должен вернуть `85.136.181.69` |
 | VPS-кнопка «Открыть X с картинкой» недоступна | на VPS нет GUI и Node; X-композер запускается на Windows-машине с Chrome-профилем |
 | После обновления ошибка о missing column | миграции применить **до** перезапуска web: `alembic upgrade head` |
