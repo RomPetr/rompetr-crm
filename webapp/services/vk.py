@@ -172,24 +172,24 @@ def _read_tokens() -> dict | None:
 def _write_tokens(data: dict) -> None:
     path = _oauth_path()
     parent = path.parent
-    parent_created = not parent.exists()
     parent.mkdir(parents=True, exist_ok=True)
-    if parent_created:
-        try:
-            os.chmod(parent, 0o700)
-        except OSError:
-            pass
+    # Веб (cpapp) и worker (cpworker) делят группу cpmedia: оба читают и
+    # обновляют токен, поэтому каталог и файл доступны группе.
+    try:
+        os.chmod(parent, 0o2770)
+    except OSError:
+        pass
 
     fd, temp_name = tempfile.mkstemp(prefix=".vk_oauth.", dir=parent)
     try:
         if hasattr(os, "fchmod"):
-            os.fchmod(fd, 0o600)
+            os.fchmod(fd, 0o660)
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             json.dump(data, handle, ensure_ascii=False, indent=2)
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temp_name, path)
-        os.chmod(path, 0o600)
+        os.chmod(path, 0o660)
     except Exception:
         try:
             os.unlink(temp_name)

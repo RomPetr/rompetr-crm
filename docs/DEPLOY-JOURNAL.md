@@ -1183,6 +1183,20 @@ $//'`.
   `rompetr-worker`.
 - Дальше: «Переподключить VK ID» на `/admin/vk` (через прокси `.69`), затем
   автопубликация с картинкой в Telegram и VK.
+- VK ID переподключён владельцем: scope `photos vkid.personal_info`,
+  `photos.getWallUploadServer` через прокси — OK.
+- Ручной запуск автопубликации (пост 67, job 76, новость Coinbase):
+  `compose_news` и AI-проверка — OK, картинка через ProxyAPI/gost — OK,
+  Telegram <https://t.me/defidexmind/85> с картинкой, VK
+  <https://vk.com/wall-243080370_95> вышел **без фото** с примечанием
+  `Фото не прикреплено: VK ID не подключён`.
+- Причина VK без фото: `_write_tokens` ставил каталогу `700` и файлу `600`
+  от `cpapp`, а worker работает под `cpworker` и не мог прочитать токен.
+  Фикс: каталог `2770`, файл `660` (`cpapp:cpmedia`), тест
+  `test_token_file_is_readable_by_worker_group`; на VPS права
+  `var/secrets` и `vk_oauth.json` исправлены, сервисы перезапущены.
+  Картинка к VK-посту 95 прикреплена через `wall.edit` (фото загружено
+  пользовательским токеном), публикация в CRM обновлена без ошибки.
 
 ---
 

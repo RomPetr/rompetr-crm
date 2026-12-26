@@ -3,6 +3,8 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
+import stat
 import urllib.parse
 from pathlib import Path
 from types import SimpleNamespace
@@ -249,6 +251,23 @@ def test_api_and_token_requests_use_configured_proxy(settings, monkeypatch):
     monkeypatch.setattr("webapp.services.net.urlopen", fake_urlopen)
     vk._api("wall.post", "token", {"owner_id": "-1", "message": "x"})
     assert captured == ["http://127.0.0.1:3128"]
+
+
+def test_token_file_is_readable_by_worker_group(settings):
+    if os.name != "posix":
+        pytest.skip("POSIX permissions")
+    vk._write_tokens(
+        {
+            "access_token": "access-1",
+            "refresh_token": "refresh-1",
+            "device_id": "device-1",
+            "user_id": 852659808,
+            "expires_at": 4102444800,
+        }
+    )
+    path = Path(vk._oauth_path())
+    assert stat.S_IMODE(path.stat().st_mode) == 0o660
+    assert stat.S_IMODE(path.parent.stat().st_mode) == 0o2770
 
 
 def test_token_status_does_not_expose_tokens(settings):
