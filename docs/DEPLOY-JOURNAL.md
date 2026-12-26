@@ -1210,6 +1210,32 @@ $//'`.
   server (наблюдалось разово); тест `test_upload_wall_photo_retries_empty_photo`.
   Проверки: `ruff`, 106 pytest.
 
+### 2026-12-26 — IP `.41` заменён провайдером на `138.226.222.134`
+
+- Новый IP: `AS207728 Virterion LLC` / EuroHoster Ltd, geo NL (Naaldwijk;
+  ip-api ошибочно показывает US/Boston), hosting, не в DNSBL (Spamhaus,
+  SpamCop). Из домашней сети (РФ): ping OK, TCP 22/80/443/8443 OK.
+- На VPS `.134/24` уже на `ens18` и default route через `138.226.222.1`,
+  `.41` с интерфейса удалён; egress — `.134`. С `.134` напрямую работают
+  ProxyAPI (HTTP 200) и VK ID (302) — прежние ограничения `.41` исчезли;
+  `PROXYAPI_HTTP_PROXY`/`VK_HTTP_PROXY` через gost (`.69`) оставлены.
+- Конфиги: xray `/usr/local/etc/xray/config.json` listen `.41` → `.134`;
+  nginx `server_name` порта 80 → `.134` (HTTPS остаётся только на `.69`,
+  `rompetr.autos` всегда указывает на `.69`); `/etc/hosts` —
+  `138.226.222.134 vps44330.hosted-by-eurohoster.org`. Бэкапы:
+  `/usr/local/etc/xray/config.json.bak-20261226-ip134`,
+  `/etc/nginx/sites-available/rompetr.bak-20261226-ip134`,
+  `/etc/hosts.bak-20261226-ip134`.
+- Ловушка: добавление `listen 138.226.222.134:443` в nginx привело к
+  `bind: address already in use` у xray — `.134:443` принадлежит xray Reality,
+  nginx HTTPS только на `.69:443`.
+- Проверки: `xray run -test` — Configuration OK; `nginx -t` — OK; слушают
+  `xray 138.226.222.134:443`, `xray *:8443`, `nginx 85.136.181.69:443`,
+  `nginx 0.0.0.0:80`; `https://rompetr.autos/healthz` через `.69` — 200;
+  `http://138.226.222.134/` — 301 на `https://rompetr.autos/`; Reality
+  fallback через `.134:443` — 403; `systemctl is-active` всех сервисов —
+  active. `fail2ban` остаётся в failed с 08.12 (нет логфайла sshd jail).
+
 ---
 
 ## 3. Открытые вопросы

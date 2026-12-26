@@ -166,7 +166,7 @@ CRM **уже развёрнута** и работает на VPS. Деплой �
 | Конфигурация | `/etc/rompetr-crm/app.env`, 640 `root:cpapp` |
 | systemd | `rompetr-web`, `rompetr-worker` |
 | nginx | reverse proxy на `127.0.0.1:8000`; HTTP → HTTPS redirect; HTTPS — на `.69` |
-| VPN | xray Reality на `62.171.228.41:443`, клиенты не меняются |
+| VPN | xray Reality на `138.226.222.134:443` и `*:8443`, клиенты не меняются |
 | AI | Claude Code CLI + Anthropic-совместимый API DeepSeek |
 | Второй IP | `85.136.181.69`: HTTPS для сайта и `gost` для Claude Code, ProxyAPI и VK ID |
 | Firewall | UFW: 22, 80, 443; fail2ban |
@@ -322,7 +322,8 @@ posts/             данные постов (в git не попадают)
 Проект развёрнут и работает на VPS: Debian 12, PostgreSQL 15, nginx, systemd,
 UFW и fail2ban. Действующий адрес — **https://rompetr.autos**: DNS и TLS на
 `85.136.181.69`, HTTP редиректит на HTTPS, включены `APP_ENV=prod` и
-`COOKIE_SECURE=true`. Xray Reality остаётся на `.41:443`, VPN-клиенты не меняются.
+`COOKIE_SECURE=true`. Основной IP сервера — `.134` (xray Reality на `.134:443`),
+а `rompetr.autos` всегда остаётся на `.69`.
 Вход админом, `/admin`, модерация, гостевые квоты и AI-задачи проверены.
 
 - **Тесты:** 106 автотестов (`pytest`) и `ruff` — зелёные.

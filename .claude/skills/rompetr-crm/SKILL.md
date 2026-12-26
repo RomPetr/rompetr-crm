@@ -166,7 +166,7 @@ Remote: `https://github.com/RomPetr/rompetr-crm` (публичный, ветка
 | Код / venv | `/srv/rompetr/crm` / `/srv/rompetr/venv` |
 | Конфиг | `/etc/rompetr-crm/app.env` (640 `root:cpapp`) |
 | Сервисы | `rompetr-web`, `rompetr-worker`, `nginx`, `gost-claude`, `xray` |
-| Сеть | HTTP → 301 на HTTPS; nginx HTTPS `.69:443`; xray Reality `.41:443` |
+| Сеть | основной IP `.134`: xray Reality `.134:443` и `*:8443`; nginx HTTP `:80`; HTTPS `rompetr.autos` — только `.69:443` |
 | AI | Claude Code CLI + DeepSeek, `CLAUDE_HTTP_PROXY` → gost → `85.136.181.69` |
 
 Хронология фактического деплоя, исправленных ошибок и проверок —
@@ -286,12 +286,15 @@ systemctl enable --now rompetr-web rompetr-worker
 
 На сервере два IP:
 
-- `62.171.228.41` — xray Reality на `:443`, nginx HTTP на `:80`;
-- `85.136.181.69` — nginx HTTPS на `:443`, сертификат GoGetSSL.
+- `138.226.222.134` — основной (default route, egress): xray Reality на
+  `:443` и `*:8443`, nginx HTTP на `:80`;
+- `85.136.181.69` — домен `rompetr.autos`: nginx HTTPS на `:443`, сертификат
+  GoGetSSL; gost-claude тоже выходит с `.69`.
 
-DNS указывает на `.69`, публичный адрес — `https://rompetr.autos`. Прежний
-`.183` удалён провайдером; если nginx снова пытается забиндиться на него,
-`nginx -t` падает с `Cannot assign requested address`.
+DNS `rompetr.autos` указывает на `.69`, публичный адрес — `https://rompetr.autos`.
+Прежние `.183` и `.41` удалены провайдером; если конфиг ссылается на
+отсутствующий IP, `nginx -t` падает с `Cannot assign requested address`, а xray
+не стартует с `bind: address already in use`/`cannot assign requested address`.
 Сертификат GoGetSSL установлен; HTTP-сервер отдаёт `301` на HTTPS.
 
 HTTP-сервер (редирект):
@@ -299,7 +302,7 @@ HTTP-сервер (редирект):
 ```nginx
 server {
     listen 80 default_server;
-    server_name 62.171.228.41 rompetr.autos www.rompetr.autos;
+    server_name 138.226.222.134 rompetr.autos www.rompetr.autos;
     client_max_body_size 12m;
 
     location ^~ /.well-known/pki-validation/ {
@@ -347,10 +350,11 @@ nginx -t && systemctl reload nginx   # одного enable --now недоста�
 ufw allow 22,80,443/tcp && ufw enable
 ```
 
-**Важно:** xray Reality занимает `62.171.228.41:443`. Нельзя поднимать nginx
-на `0.0.0.0:443`, пока xray не ограничен адресом `.41`; иначе nginx не
-запустится с `bind() ... Address already in use`. На текущем стенде xray
-слушает только `.41`, а nginx — `85.136.181.69:443` (`.69`).
+**Важно:** xray Reality занимает `138.226.222.134:443`. Нельзя поднимать nginx
+на `.134:443` или `0.0.0.0:443`, пока xray не ограничен адресом `.134`; иначе
+nginx не запустится или xray упадёт с `bind: address already in use`. На текущем
+стенде xray слушает `.134:443` и `*:8443`, а nginx HTTPS — только
+`85.136.181.69:443` (`.69`): домен `rompetr.autos` всегда смотрит на `.69`.
 
 Для DCV провайдера файл кладётся в
 `/srv/rompetr/dcv/.well-known/pki-validation/<token>.txt`, проверяется через
@@ -461,16 +465,16 @@ curl -fsS --resolve rompetr.autos:443:85.136.181.69 https://rompetr.autos/health
 | `Not logged in`, `401`, `authentication_error` | проверить `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL` и что `CLAUDE_CODE_OAUTH_TOKEN` пуст; открыть новый процесс worker |
 | `claude` не найден у `cpworker` | установить `/usr/local/bin/claude`, задать `HOME` и `CLAUDE_CONFIG_DIR=/var/lib/rompetr/claude` |
 | `unrecognized_model` | это предупреждение stderr; смотреть JSON-результат CLI |
-| ProxyAPI `Connection timed out` с VPS | IP `.41` не принимается; задать `PROXYAPI_HTTP_PROXY=http://127.0.0.1:3128` (gost → `.69`) |
-| VK ID `invalid IP` / `request ip is invalid` | тот же запрет для `.41`; задать `VK_HTTP_PROXY=http://127.0.0.1:3128`, затем «Переподключить VK ID» |
+| ProxyAPI `Connection timed out` с VPS | исходящий IP не принимается (было с `.41`); задать `PROXYAPI_HTTP_PROXY=http://127.0.0.1:3128` (gost → `.69`); с `.134` прямой доступ работает |
+| VK ID `invalid IP` / `request ip is invalid` | исходящий IP не принимается VK ID (было с `.41`); задать `VK_HTTP_PROXY=http://127.0.0.1:3128`, затем «Переподключить VK ID» |
 | VK: `Фото не прикреплено: VK ID не подключён` при живом токене | worker (`cpworker`) не читает `var/secrets/vk_oauth.json`: каталог `2770`, файл `660`, группа `cpmedia` |
 | VK-пост вышел без фото, нужно добавить картинку | `wall.edit`/`wall.delete` групповым токеном недоступны (error 27/VK 5), user-токен без `wall` (error 15); фото грузится user-токеном, пост публикуется заново ключом сообщества с `attachments`, старый удаляется вручную в VK |
 | gost не работает / не тот исходящий IP | `systemctl status gost-claude`; `curl -x http://127.0.0.1:3128 https://api.ipify.org` должен вернуть `85.136.181.69` |
 | VPS-кнопка «Открыть X с картинкой» недоступна | на VPS нет GUI и Node; X-композер запускается на Windows-машине с Chrome-профилем |
 | После обновления ошибка о missing column | миграции применить **до** перезапуска web: `alembic upgrade head` |
-| nginx не стартует: `bind() to 0.0.0.0:443 failed` | порт занят xray; xray должен слушать `62.171.228.41:443`, nginx — `85.136.181.69:443` |
+| nginx не стартует: `bind() to 0.0.0.0:443 failed` | порт занят xray; xray слушает `138.226.222.134:443`, nginx HTTPS — `85.136.181.69:443` |
 | `nginx -t`: `bind() ... Cannot assign requested address` | `listen` указывает на IP, которого нет на интерфейсе; сверить с `ip -brief addr show ens18` |
-| `https://rompetr.autos` попадает в xray / TLS alert | DNS указывает на `.41`; A/AAAA должны указывать на `85.136.181.69` |
+| `https://rompetr.autos` попадает в xray / TLS alert | DNS указывает не на тот IP; A-запись `rompetr.autos` всегда должна указывать на `85.136.181.69` |
 | «Сгенерировать новость»: `budget_exhausted`, черновик пуст | JSON мог быть записан в `var/jobs/<public_id>/post.json`; поднять `CLAUDE_COMPOSE_BUDGET_USD`, запретить субагентов, `compose_news` имеет `max_attempts=1` |
 | «Эта новость уже использована в посте #N…» | сработала защита от дубликата: `_duplicate_source_post` канонизирует URL. Нажать «Запустить» ещё раз; лимит не потрачен |
 | На опубликованном посте поле недоступно / нет «Скопировать» | проверить `manual_copy` в `edit.html`, `data-copy-field` и подключение `/static/js/copy_fields.js`; clipboard работает на HTTPS, есть fallback `execCommand` |
